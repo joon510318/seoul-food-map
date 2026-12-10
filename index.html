@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보리 선장의 서울 맛집 항해</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root { --red: #e23b2e; --gold: #f5c344; --ink: #2b1d12; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Noto Sans KR", sans-serif; background: #8fd3ff; color: var(--ink); }
+  #scene { position: fixed; inset: 0; }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .lbl { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; }
+  .gu.small { font-size: 11px; color: #fffbe8; }
+  .gu.big { font-size: 15px; }
+  .gu { font-family: "Jua", sans-serif; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); opacity: .85; }
+  .spot {
+    pointer-events: auto; cursor: pointer; font-family: "Jua", sans-serif; font-size: 12px;
+    background: rgba(255,251,240,.95); border: 2px solid var(--red); border-radius: 12px; padding: 1px 8px;
+    box-shadow: 0 3px 8px rgba(0,0,0,.3);
+  }
+  .spot:hover { z-index: 5; box-shadow: 0 0 0 3px rgba(245,195,68,.8), 0 3px 8px rgba(0,0,0,.3); }
+  .spot.done { border-color: var(--gold); background: #fff3c4; }
+  .bubble {
+    font-family: "Jua", sans-serif; font-size: 16px; background: #fff; border-radius: 14px; padding: 5px 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.3); border: 2px solid var(--ink);
+  }
+  .bubble:empty { display: none; }
+  /* manga-style sound effects ("냠!") that pop and fade */
+  .fx {
+    font-family: "Jua", sans-serif; font-size: 26px; color: #fff; pointer-events: none;
+    -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill;
+    text-shadow: 3px 3px 0 var(--red), 0 6px 10px rgba(0,0,0,.25);
+  }
+  .fx span { display: inline-block; animation: fxpop .9s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @keyframes fxpop {
+    0% { transform: scale(.2) rotate(var(--r)); opacity: 0; }
+    25% { transform: scale(1.25) rotate(var(--r)); opacity: 1; }
+    45% { transform: scale(1) rotate(var(--r)); }
+    100% { transform: translateY(-26px) scale(1) rotate(var(--r)); opacity: 0; }
+  }
+  /* speed lines while dashing on a long trip */
+  #speed {
+    position: fixed; inset: -20%; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .25s;
+    background: repeating-conic-gradient(from 0deg, transparent 0 3.2deg, rgba(255,255,255,.75) 3.2deg 3.6deg, transparent 3.6deg 7deg);
+    -webkit-mask: radial-gradient(circle, transparent 32%, #000 62%); mask: radial-gradient(circle, transparent 32%, #000 62%);
+    animation: speedspin .25s steps(3) infinite;
+  }
+  @keyframes speedspin { 0% { transform: rotate(0deg); } 100% { transform: rotate(4deg); } }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+
+  .hud { position: fixed; z-index: 10; }
+  #top { top: 14px; left: 14px; right: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  .title {
+    font-family: "Jua", sans-serif; font-size: 24px; color: #fff; text-shadow: 0 3px 0 #8f1f17, 0 5px 10px rgba(0,0,0,.35);
+    background: linear-gradient(135deg, rgba(226,59,46,.92), rgba(240,100,47,.92)); padding: 6px 14px 6px 8px; border-radius: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .title img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; }
+  .pill { background: rgba(255,251,240,.95); border-radius: 999px; padding: 8px 14px; font-size: 14px; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+  .pill b { color: var(--red); }
+  .btn {
+    font-family: "Jua", sans-serif; font-size: 15px; border: none; cursor: pointer; border-radius: 999px; padding: 9px 15px;
+    background: var(--gold); color: var(--ink); box-shadow: 0 3px 10px rgba(0,0,0,.25); text-decoration: none;
+  }
+  .btn.red { background: var(--red); color: #fff; }
+  .btn.white { background: #fff; }
+  .btn.on { background: #2b1d12; color: var(--gold); }
+  .btn:hover { filter: brightness(1.08); }
+  #gps-state.on { color: #1a8f3a; }
+  #gps-state.warn { color: #b26a00; }
+
+  #list {
+    top: 80px; right: 14px; width: 280px; max-height: calc(100% - 180px); overflow-y: auto;
+    background: rgba(255,251,240,.95); border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.3); padding: 10px;
+  }
+  #list h3 { font-family: "Jua", sans-serif; font-weight: normal; margin: 4px 6px 8px; font-size: 18px; }
+  #list .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; cursor: pointer; font-size: 14px; }
+  #list .row:hover { background: rgba(245,195,68,.25); }
+  #list .row .nm { flex: 1; }
+  #list .row .d { font-size: 12px; color: #8a7a68; }
+  #list .row .e { font-size: 12px; }
+  #list .row.done .nm::before { content: "🚩 "; }
+  #list.hide { display: none; }
+
+  #card {
+    left: 50%; bottom: 18px; transform: translateX(-50%); width: min(470px, calc(100% - 28px));
+    background: rgba(255,251,240,.97); border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); padding: 16px 20px; display: none;
+  }
+  #card.on { display: block; }
+  #card h2 { font-family: "Jua", sans-serif; font-weight: normal; margin: 0 0 4px; font-size: 24px; }
+  #card .menu { font-size: 15px; margin-bottom: 4px; }
+  #card .meta { font-size: 13px; color: #8a7a68; margin-bottom: 12px; }
+  #card .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  #card .x { position: absolute; top: 10px; right: 12px; border: none; background: none; font-size: 18px; cursor: pointer; }
+  #prompt { left: 50%; bottom: 24px; transform: translateX(-50%); display: none; }
+  #prompt.on { display: block; }
+  #card.on ~ #prompt { display: none; }
+  #help {
+    left: 14px; bottom: 14px; background: rgba(43,29,18,.78); color: #fff; font-size: 13px; line-height: 1.7;
+    padding: 10px 14px; border-radius: 14px;
+  }
+  #help b { color: var(--gold); font-weight: normal; font-family: "Jua", sans-serif; }
+  #toast {
+    left: 50%; top: 86px; transform: translateX(-50%) scale(.8); opacity: 0; transition: all .3s; pointer-events: none;
+    font-family: "Jua", sans-serif; font-size: 22px; background: var(--red); color: #fff; padding: 12px 22px; border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  #toast.on { opacity: 1; transform: translateX(-50%) scale(1); }
+  #err { inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); color: #fff; font-size: 18px; text-align: center; padding: 20px; }
+  @media (max-width: 760px) { #list, #help { display: none; } .title { font-size: 18px; } }
+
+  #map { position: fixed; inset: 0; }
+  .spot.eating { animation: jiggle .18s infinite alternate; border-color: var(--gold); }
+  @keyframes jiggle { from { rotate: -4deg; scale: 1.08; } to { rotate: 4deg; scale: 1.15; } }
+  .me-dot { width: 18px; height: 18px; border-radius: 50%; background: #2f80ed; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(47,128,237,.25), 0 2px 6px rgba(0,0,0,.4); }
+  .maplibregl-ctrl-attrib { font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="labels"></div>
+<div id="speed"></div>
+<div class="hud" id="top">
+
+  <div class="title">⚓ 보리 선장의 서울 맛집 항해</div>
+  <div class="pill">🚩 정복 <b id="cnt">0</b>/<span id="tot">0</span> · 🍖 먹방 <b id="ate">0</b>회</div>
+  <button class="btn red" id="tour-btn">🍖 맛집 투어</button>
+  <button class="btn" id="follow-btn">🎥 따라가기</button>
+  <button class="btn" id="gps-btn">📍 GPS</button>
+  <div class="pill" id="gps-state">📡 GPS 꺼짐</div>
+  <button class="btn" id="overview">🧭 전체</button>
+  <button class="btn" id="list-btn">📜 목록</button>
+</div>
+<div class="hud" id="list"><h3>🍖 맛집 (가까운 순)</h3><div id="rows"></div></div>
+<div class="hud" id="help">
+  <b>조작</b> &nbsp;땅 클릭 = 그리로 달리기 · <b>WASD / 방향키</b> = 직접 뛰기<br>
+  가게 앞에서 <b>E</b> = 들어가기 · 드래그 = 돌리기 · 휠 = 확대
+</div>
+<div class="hud" id="card">
+  <button class="x" id="card-x">✕</button>
+  <h2 id="c-name"></h2>
+  <div class="menu" id="c-menu"></div>
+  <div class="meta" id="c-meta"></div>
+  <div class="acts">
+    <button class="btn red" id="c-go">🏃 달려가서 먹기</button>
+    <button class="btn" id="c-done">🚩 실제로 다녀왔어요</button>
+    <a class="btn white" id="c-naver" target="_blank" rel="noopener">🗺 네이버 지도</a>
+  </div>
+</div>
+<button class="hud btn red" id="prompt"></button>
+<div class="hud" id="toast"></div>
+<div class="hud" id="err">3D 지도를 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침(F5) 해주세요.</div>
+
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+const $ = s => document.querySelector(s);
+if (!window.maplibregl) { $('#err').style.display = 'flex'; throw new Error('maplibre not loaded'); }
+
+/* ================= places ================= */
+const LAT0 = 37.5665, LON0 = 126.9780;   // Seoul City Hall
+const distM = (a, b) => {                 // [lat, lon]
+  const R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const fmtD = m => m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(1) + 'km';
+const SPOTS = [ // food streets / markets (areas, not single shops)
+  ['gwangjang', '광장시장', 37.5701, 126.9996, '빈대떡 · 마약김밥 · 육회'],
+  ['nogari', '을지로 노가리골목', 37.5662, 126.9916, '노가리 · 생맥주'],
+  ['ikseon', '익선동 한옥거리', 37.5743, 126.9894, '한옥 카페 · 디저트'],
+  ['tongin', '통인시장', 37.5806, 126.9701, '기름떡볶이 (엽전 도시락)'],
+  ['namdaemun', '남대문 갈치조림골목', 37.5598, 126.9773, '갈치조림'],
+  ['sindang', '신당동 떡볶이타운', 37.5664, 127.0155, '즉석떡볶이'],
+  ['jangchung', '장충동 족발골목', 37.5609, 127.0077, '족발'],
+  ['wangsimni', '왕십리 곱창골목', 37.5615, 127.0377, '곱창 · 막창'],
+  ['mangwon', '망원시장', 37.5560, 126.9056, '고로케 · 닭강정 · 칼국수'],
+  ['yeonnam', '연남동 경의선숲길', 37.5617, 126.9246, '골목 맛집 · 카페'],
+  ['gongdeok', '공덕 전골목 · 족발', 37.5436, 126.9513, '모듬전 · 족발'],
+  ['itaewon', '이태원 세계음식거리', 37.5345, 126.9946, '세계 음식'],
+  ['seongsu', '성수동 카페거리', 37.5447, 127.0557, '카페 · 베이커리'],
+  ['noryangjin', '노량진 수산시장', 37.5135, 126.9400, '활어회 · 매운탕'],
+  ['sillim', '신림 순대타운', 37.4840, 126.9296, '백순대 볶음'],
+  ['garak', '가락시장', 37.4925, 127.1185, '회 · 고기'],
+  ['eungam', '응암동 감자국거리', 37.5983, 126.9195, '감자탕'],
+  ['garosu', '신사동 가로수길', 37.5205, 127.0230, '브런치 · 디저트'],
+  ['daerim', '대림 중앙시장', 37.4927, 126.8958, '중국 음식 · 꼬치'],
+  ['songridan', '송리단길', 37.5100, 127.1080, '골목 맛집'],
+];
+
+
+/* ================= saved progress ================= */
+const KEY = 'seoul-voyage-v1';
+const save = Object.assign({ visited: {}, eaten: {} }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const persist = () => localStorage.setItem(KEY, JSON.stringify(save));
+
+/* ================= real map (OpenStreetMap data via OpenFreeMap, no key needed) ================= */
+const startLL = save.ll || [LON0, LAT0];
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/liberty',
+  center: startLL, zoom: 16.2, pitch: 58, bearing: -18, maxPitch: 75, minZoom: 9,
+  localIdeographFontFamily: "'Noto Sans KR', 'Malgun Gothic', sans-serif",
+  antialias: true, attributionControl: { compact: true },
+});
+map.on('error', e => console.warn('map', e && e.error && e.error.message));
+map.on('styleimagemissing', e => { if (!map.hasImage(e.id)) map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }); });
+
+// cartoon colours + Korean labels on top of the OSM style
+function restyle() {
+  for (const L of map.getStyle().layers) {
+    const id = L.id;
+    try {
+      if (L.type === 'background') map.setPaintProperty(id, 'background-color', '#f4efe1');
+      if (L.type === 'fill' && /water/.test(id)) map.setPaintProperty(id, 'fill-color', '#7cc9f4');
+      if (L.type === 'fill' && /park|wood|grass|forest|landcover/.test(id)) map.setPaintProperty(id, 'fill-color', '#b4e39c');
+      if (L.type === 'fill' && /^building$/.test(id)) map.setPaintProperty(id, 'fill-color', '#f6e2c8');
+      if (L.type === 'fill-extrusion') {
+        map.setLayerZoomRange(id, 13.5, 24);
+        map.setPaintProperty(id, 'fill-extrusion-color', ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 10],
+          0, '#fff4df', 20, '#ffe1bd', 50, '#ffc9a8', 100, '#f7b2b9', 200, '#cdb8f2']);
+        map.setPaintProperty(id, 'fill-extrusion-opacity', .93);
+      }
+      if (L.type === 'symbol' && L.layout && L.layout['text-field'])
+        map.setLayoutProperty(id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name'], ['get', 'name:latin']]);
+    } catch (e) { /* layer without that property */ }
+  }
+}
+
+/* ================= three.js layer for the captain ================= */
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight('#fff7e0', '#7a8fa0', 1.5));
+const sun = new THREE.DirectionalLight('#fff0d0', 1.6); sun.position.set(-40, 100, 60); scene.add(sun);
+const M = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true });
+const originMC = maplibregl.MercatorCoordinate.fromLngLat([LON0, LAT0], 0);
+const MU = originMC.meterInMercatorCoordinateUnits();
+const toXZ = ll => { const m = maplibregl.MercatorCoordinate.fromLngLat(ll, 0); return [(m.x - originMC.x) / MU, (m.y - originMC.y) / MU]; };
+const toLngLat = (x, z) => new maplibregl.MercatorCoordinate(originMC.x + x * MU, originMC.y + z * MU, 0).toLngLat();
+
+/* ================= Captain Bori (original character, anime-style cel shading) ================= */
+const C = {
+  skin: '#f8d3b0', blush: '#ff8f8f', hair: '#e2722b', hairDk: '#a84a16', band: '#ffb020', dot: '#fff6e0',
+  coat: '#17857f', coatDk: '#0f625e', trim: '#f2c14e', shirt: '#fff4dc', stripe: '#2b4a7a', pants: '#2c3b63',
+  boot: '#6b3f22', sole: '#3a2414', belt: '#4a2c17', wood: '#c98a3c', iris: '#d9831a', ink: '#2a1a12'
+};
+// two-tone anime shading + a thin warm rim light on the edges
+const grad2 = new THREE.DataTexture(new Uint8Array([168, 168, 168, 255, 255, 255, 255, 255]), 2, 1, THREE.RGBAFormat);
+grad2.minFilter = grad2.magFilter = THREE.NearestFilter; grad2.needsUpdate = true;
+const charMats = new Map();
+function TC(c, side = THREE.FrontSide) {
+  const k = c + ':' + side; if (charMats.has(k)) return charMats.get(k);
+  const m = new THREE.MeshToonMaterial({ color: c, gradientMap: grad2, side });
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float rimK = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+      gl_FragColor.rgb += smoothstep(0.62, 0.70, rimK) * vec3(1.0, 0.94, 0.82) * 0.30;`);
+  };
+  charMats.set(k, m); return m;
+}
+const INK = new THREE.MeshBasicMaterial({ color: C.ink, side: THREE.BackSide });
+function ch(geo, color, x = 0, y = 0, z = 0, outline = .05, side) {
+  const m = new THREE.Mesh(geo, TC(color, side)); m.position.set(x, y, z); m.castShadow = true;
+  if (outline) { const o = new THREE.Mesh(geo, INK); o.scale.setScalar(1 + outline); m.add(o); }
+  return m;
+}
+const flatMats = new Map();
+const FM = c => flatMats.get(c) || (flatMats.set(c, new THREE.MeshBasicMaterial({ color: c })), flatMats.get(c));
+const flat = (geo, color, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, FM(color)); m.position.set(x, y, z); return m; };
+
+const hero = new THREE.Group();
+const body = new THREE.Group(); hero.add(body);
+const joint = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
+const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14);
+
+// hips, belt, legs, boots
+const hips = joint(0, 2.8, 0); body.add(hips);
+hips.add(ch(new THREE.CylinderGeometry(.9, 1.0, 1.0, 24), C.pants));
+const beltM = ch(new THREE.TorusGeometry(.95, .13, 8, 30), C.belt, 0, .45, 0, .03); beltM.rotation.x = Math.PI / 2; hips.add(beltM);
+hips.add(ch(new THREE.BoxGeometry(.46, .36, .12), C.trim, 0, .45, 1.0, .08));
+hips.add(flat(new THREE.BoxGeometry(.24, .16, .04), C.belt, 0, .45, 1.07));
+const legs = [];
+for (const s of [-1, 1]) {
+  const thigh = joint(s * .45, -.2, 0); hips.add(thigh);
+  thigh.add(ch(cap(.36, .5), C.pants, 0, -.4, 0));
+  const knee = joint(0, -1.0, 0); thigh.add(knee);
+  knee.add(ch(cap(.31, .35), C.pants, 0, -.22, 0));
+  const roll = ch(new THREE.TorusGeometry(.33, .1, 8, 18), '#3d5089', 0, -.5, 0, .04); roll.rotation.x = Math.PI / 2; knee.add(roll);
+  const boot = ch(new THREE.SphereGeometry(.42, 18, 14), C.boot, 0, -.82, .14); boot.scale.set(1, .7, 1.4); knee.add(boot);
+  const cuffB = ch(new THREE.TorusGeometry(.32, .09, 8, 18), '#8a5530', 0, -.64, 0, .04); cuffB.rotation.x = Math.PI / 2; knee.add(cuffB);
+  const sole = ch(new THREE.BoxGeometry(.66, .1, 1.1), C.sole, 0, -1.11, .14, .04); knee.add(sole);
+  legs.push({ thigh, knee });
+}
+
+// torso: striped shirt, open sea-captain coat, coat tails, spoon on the back
+const torso = joint(0, 3.25, 0); body.add(torso);
+torso.add(ch(new THREE.CylinderGeometry(.78, .9, 1.5, 24), C.shirt, 0, .75, 0));
+for (const y of [.25, .55, .85, 1.15]) {
+  const r = .9 - (y / 1.5) * .12 + .012;
+  const st = flat(new THREE.TorusGeometry(r, .045, 5, 30), C.stripe, 0, y, 0); st.rotation.x = Math.PI / 2; torso.add(st);
+}
+const belly = ch(new THREE.SphereGeometry(.8, 22, 16), C.shirt, 0, .35, .12, .04); torso.add(belly);
+for (const y of [.12, .42]) { const bs = flat(new THREE.TorusGeometry(.62, .04, 5, 26, Math.PI * .7), C.stripe, 0, y, .32); bs.rotation.set(-.2, 0, Math.PI * .15); belly.add(bs); }
+const coatGeo = new THREE.CylinderGeometry(.97, 1.16, 2.15, 30, 1, true, .55, Math.PI * 2 - 1.1);
+const coat = new THREE.Mesh(coatGeo, TC(C.coat, THREE.DoubleSide)); coat.position.y = .55; coat.castShadow = true;
+const coatOut = new THREE.Mesh(coatGeo, INK); coatOut.scale.set(1.04, 1.01, 1.04); coat.add(coatOut); torso.add(coat);
+for (const s of [-1, 1]) {
+  const a = s * .55, r = 1.07;
+  const tr = ch(new THREE.BoxGeometry(.13, 2.15, .09), C.trim, Math.sin(a) * r, .55, Math.cos(a) * r, .06); tr.rotation.y = a; tr.rotation.x = -.09; torso.add(tr);
+  for (const y of [1.15, .65, .15]) torso.add(ch(new THREE.SphereGeometry(.08, 10, 8), C.trim, Math.sin(a * 1.12) * (r + .04 - y * .04), y, Math.cos(a * 1.12) * (r + .04 - y * .04), .1));
+}
+const collar = ch(new THREE.TorusGeometry(.78, .2, 10, 28), C.coatDk, 0, 1.55, -.05, .04); collar.rotation.x = Math.PI / 2 + .25; torso.add(collar);
+torso.add(ch(new THREE.CylinderGeometry(.28, .3, .35, 14), C.skin, 0, 1.68, 0, .05));
+const coatTails = [];
+for (const s of [-1, 1]) {
+  const tail = joint(s * .4, -.45, -.98); torso.add(tail);
+  const tm = ch(new THREE.BoxGeometry(.72, 1.15, .09), C.coat, 0, -.55, 0, .05); tm.rotation.z = s * -.06; tail.add(tm);
+  tail.add(flat(new THREE.BoxGeometry(.74, .1, .1), C.trim, 0, -1.08, 0));
+  coatTails.push({ tail, s });
+}
+const spoon = joint(.1, .8, -1.12); spoon.rotation.set(-.12, 0, .55); torso.add(spoon);
+spoon.add(ch(new THREE.CylinderGeometry(.09, .12, 3.1, 10), C.wood, 0, 0, 0, .08));
+const bowl = ch(new THREE.SphereGeometry(.45, 18, 12), C.wood, 0, 1.85, 0, .06); bowl.scale.set(1, 1.35, .42); spoon.add(bowl);
+
+// arms: coat sleeves with gold cuffs
+const arms = [];
+for (const s of [-1, 1]) {
+  torso.add(ch(new THREE.SphereGeometry(.4, 16, 12), C.coat, s * .95, 1.36, 0, .05));
+  const shoulder = joint(s * 1.05, 1.35, 0); torso.add(shoulder);
+  shoulder.add(ch(cap(.25, .5), C.coat, 0, -.42, 0));
+  const elbow = joint(0, -.85, 0); shoulder.add(elbow);
+  const cuff = ch(new THREE.TorusGeometry(.25, .09, 8, 18), C.trim, 0, -.08, 0, .05); cuff.rotation.x = Math.PI / 2; elbow.add(cuff);
+  elbow.add(ch(cap(.19, .42), C.skin, 0, -.4, 0));
+  elbow.add(ch(new THREE.SphereGeometry(.28, 14, 10), C.skin, 0, -.8, 0));
+  elbow.add(ch(new THREE.SphereGeometry(.11, 8, 6), C.skin, s * -.2, -.7, .14, .08));
+  arms.push({ shoulder, elbow, s });
+}
+
+// head: big round anime head, curly ginger hair, polka-dot bandana
+const head = joint(0, 6.05, 0); body.add(head);
+const skull = ch(new THREE.SphereGeometry(1.25, 36, 26), C.skin, 0, 0, 0, .035); skull.scale.set(1, .96, .95); head.add(skull);
+for (const s of [-1, 1]) head.add(ch(new THREE.SphereGeometry(.25, 12, 10), C.skin, s * 1.2, -.08, 0, .05));
+head.add(ch(new THREE.SphereGeometry(1.3, 30, 18, 0, Math.PI * 2, 0, Math.PI * .62), C.hair, 0, .05, -.14, .03));
+for (let i = 0; i < 15; i++) { // curls around the sides and back
+  const a = Math.PI * .58 + (Math.PI * .84) * i / 14, row = i % 2;
+  head.add(ch(new THREE.SphereGeometry(.3 - row * .05, 14, 10), row ? C.hairDk : C.hair, Math.sin(a) * 1.08, -.05 + row * .3, Math.cos(a) * 1.08 - .1, .04));
+}
+
+// face: natural proportions, no bumps (soft fringe, simple eyes, small nose shadow)
+const fringe = ch(new THREE.SphereGeometry(1.29, 30, 10, -Math.PI * .32, Math.PI * .64, Math.PI * .28, Math.PI * .12), C.hair, 0, .02, -.02, .02);
+head.add(fringe);
+const jaw = new THREE.Mesh(new THREE.SphereGeometry(.85, 24, 16), TC(C.skin)); jaw.position.set(0, -.52, .22); jaw.scale.set(.82, .6, .85); head.add(jaw);
+
+// eyes
+const eyes = [];
+for (const s of [-1, 1]) {
+  const eye = joint(s * .4, .0, 1.1); eye.rotation.y = s * .22; head.add(eye);
+  const white = ch(new THREE.SphereGeometry(.22, 20, 14), '#ffffff', 0, 0, 0, .05); white.scale.set(1, .92, .3); eye.add(white);
+  const iris = flat(new THREE.SphereGeometry(.15, 18, 12), '#5b3a22', 0, -.01, .05); iris.scale.set(.95, 1, .3); eye.add(iris);
+  const pupil = flat(new THREE.SphereGeometry(.075, 12, 8), '#140b06', 0, -.01, .08); pupil.scale.set(1, 1, .3); eye.add(pupil);
+  const hl1 = flat(new THREE.SphereGeometry(.04, 10, 6), '#ffffff', .05, .05, .1); eye.add(hl1);
+  const hl2 = new THREE.Group(); eye.add(hl2);
+  const lid = flat(new THREE.TorusGeometry(.21, .028, 5, 20, Math.PI * .85), C.ink, 0, -.03, .05); lid.rotation.z = Math.PI * .075; eye.add(lid);
+    const brow = flat(new THREE.BoxGeometry(.3, .045, .03), '#7a3d14', s * .4, .3, 1.14); brow.rotation.z = s * -.08; head.add(brow);
+  const happy = flat(new THREE.TorusGeometry(.15, .035, 6, 16, Math.PI), C.ink, s * .4, -.02, 1.16); happy.rotation.y = s * .22; happy.visible = false; head.add(happy);
+  const blush = new THREE.Mesh(new THREE.CircleGeometry(.17, 18), new THREE.MeshBasicMaterial({ color: C.blush, transparent: true, opacity: .22, depthWrite: false }));
+  blush.position.set(s * .7, -.3, .96); blush.rotation.y = s * .62; head.add(blush);
+  const cheek = new THREE.Object3D(); // kept for the animation code; no visible bump
+  eyes.push({ eye, hl1, hl2, happy, brow, cheek });
+}
+const noseSh = flat(new THREE.CircleGeometry(.06, 10, 0, Math.PI), '#d9a07a', .03, -.2, 1.205); noseSh.rotation.z = -Math.PI / 2; head.add(noseSh);
+// mouth: a small smile, and an open mouth for laughing / chomping
+const mouth = joint(0, -.47, 1.12); head.add(mouth);
+const smile = flat(new THREE.TorusGeometry(.15, .03, 6, 18, Math.PI * .8), '#6a2a1c'); smile.rotation.z = Math.PI + Math.PI * .1; mouth.add(smile);
+const openM = joint(0, -.04, 0); openM.visible = false; mouth.add(openM);
+const mo = flat(new THREE.SphereGeometry(.16, 18, 12), '#5a1a14'); mo.scale.set(1.1, .65, .25); openM.add(mo);
+const tongue = flat(new THREE.SphereGeometry(.1, 12, 8), '#e86f6f', 0, -.05, .03); tongue.scale.set(1, .45, .25); openM.add(tongue);
+openM.add(flat(new THREE.BoxGeometry(.24, .045, .04), '#ffffff', 0, .075, .04));
+
+// bandana (the "hat" joint sways with the run)
+const hat = joint(0, .02, -.02); head.add(hat);
+hat.add(ch(new THREE.SphereGeometry(1.34, 32, 16, 0, Math.PI * 2, 0, Math.PI * .36), C.band, 0, 0, 0, .03));
+const rim = ch(new THREE.TorusGeometry(1.2, .11, 8, 40), C.band, 0, .56, 0, .04); rim.rotation.x = Math.PI / 2; hat.add(rim);
+for (let i = 0; i < 16; i++) {
+  const ph = Math.PI * (.08 + .24 * ((i * 7) % 16) / 16), th = i * 2.4;
+  hat.add(flat(new THREE.SphereGeometry(.085, 8, 6), C.dot, 1.32 * Math.sin(ph) * Math.sin(th), 1.32 * Math.cos(ph), 1.32 * Math.sin(ph) * Math.cos(th)));
+}
+hat.add(ch(new THREE.SphereGeometry(.27, 14, 10), C.band, 0, .45, -1.22, .06));
+const bandTails = [];
+for (const s of [-1, 1]) {
+  const tj = joint(s * .12, .42, -1.32); hat.add(tj);
+  const tm = ch(new THREE.ConeGeometry(.24, 1.15, 10), C.band, 0, -.55, 0, .06); tm.rotation.x = Math.PI; tm.scale.z = .35; tj.add(tm);
+  bandTails.push({ tj, s });
+}
+
+// small boat for crossing water
+const boat = new THREE.Group();
+{
+  const s = new THREE.Shape(); s.moveTo(-3, 0); s.lineTo(3, 0); s.quadraticCurveTo(4.8, 0, 5.2, 1.6); s.lineTo(-4.4, 1.6); s.quadraticCurveTo(-4.4, 0, -3, 0);
+  const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 3, bevelEnabled: false }), M('#c98a3c'));
+  hull.rotation.y = -Math.PI / 2; hull.position.set(1.5, -0.6, 0); hull.castShadow = true;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 6, 5), M('#5b3a1e')); mast.position.set(0, 3, -2.2);
+  const sail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.2, .15), M('#fffaf0')); sail.position.set(0, 3.6, -2.2);
+  const flag = new THREE.Mesh(new THREE.CircleGeometry(.75, 16), M('#ffb020')); flag.position.set(0, 3.7, -2.1); // spoon-and-fork emblem
+  const f1 = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.1, .05), M('#5b3a1e')); f1.position.set(-.18, 3.7, -2.05); f1.rotation.z = .5;
+  const f2 = f1.clone(); f2.position.x = .18; f2.rotation.z = -.5;
+  boat.add(hull, mast, sail, flag, f1, f2);
+}
+boat.visible = false; hero.add(boat);
+hero.scale.setScalar(.85);
+scene.add(hero);
+
+// soft round shadow under the captain
+const blob = new THREE.Mesh(new THREE.CircleGeometry(1.7, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .22, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = .05; hero.add(blob);
+
+let heroK = 1; // metres per model unit, so the captain keeps a readable size at every zoom
+const heroLayer = {
+  id: 'captain', type: 'custom', renderingMode: '3d',
+  onAdd(m, gl) {
+    this.camera = new THREE.Camera();
+    this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
+    this.renderer.autoClear = false;
+  },
+  render(gl, matrix) {
+    const mm = new THREE.Matrix4().fromArray(matrix);
+    const l = new THREE.Matrix4().makeTranslation(originMC.x, originMC.y, 0)
+      .scale(new THREE.Vector3(MU, -MU, MU))
+      .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+    this.camera.projectionMatrix = mm.multiply(l);
+    this.renderer.resetState();
+    this.renderer.clearDepth();           // keep the captain visible in front of tall buildings
+    this.renderer.render(scene, this.camera);
+  },
+};
+
+/* ================= overlays (labels that follow a map point) ================= */
+const labelsEl = $('#labels');
+const labels = [];
+function addLabel(el, ll, extra = {}) { labelsEl.appendChild(el); const L = { el, ll, dx: 0, dy: 0, ...extra }; labels.push(L); return L; }
+function fxPop(text, ll) {
+  const el = document.createElement('div'); el.className = 'lbl fx';
+  const sp = document.createElement('span'); sp.textContent = text; sp.style.setProperty('--r', (Math.random() * 30 - 15).toFixed(0) + 'deg');
+  el.appendChild(sp);
+  const L = addLabel(el, ll, { dx: (Math.random() < .5 ? -1 : 1) * (40 + Math.random() * 50), dy: -20 - Math.random() * 50 });
+  setTimeout(() => { el.remove(); labels.splice(labels.indexOf(L), 1); }, 900);
+}
+const dusts = [];
+const dustGeo = new THREE.SphereGeometry(.45, 7, 5);
+function dust(x, y, z) {
+  const m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: '#f4ead2', transparent: true, opacity: .8 }));
+  m.position.set(x + (Math.random() - .5) * heroK, y + .3 * heroK, z + (Math.random() - .5) * heroK); scene.add(m); dusts.push({ m, life: 0 });
+}
+const speedEl = $('#speed');
+const bubbleEl = document.createElement('div'); bubbleEl.className = 'lbl bubble';
+const bubble = addLabel(bubbleEl, startLL, { bubble: true });
+
+/* ================= shops ================= */
+const shops = {};
+SPOTS.forEach(([id, name, lat, lon, menu]) => {
+  const el = document.createElement('div'); el.className = 'lbl spot'; el.textContent = '🍖 ' + name;
+  const [x, z] = toXZ([lon, lat]);
+  const s = { id, name, lat, lon, menu, x, z, el };
+  s.L = addLabel(el, [lon, lat], { spot: true });
+  el.addEventListener('click', ev => { ev.stopPropagation(); stopTour(); openCard(id); });
+  shops[id] = s;
+});
+
+/* ================= captain state machine ================= */
+const [sx, sz] = toXZ(startLL);
+const me = { x: sx, z: sz, y: 0, heading: 0, phase: 0, moving: false, lat: startLL[1], lng: startLL[0],
+  target: null, onArrive: null, mode: 'free', inside: null, timer: 0, speed: 26, full: 0,
+  hopT: 0, blinkT: 2.5, fxT: 0, lastStep: 0, dash: 0, then: null };
+let sayT = 0;
+function say(t, sec = 3) { bubbleEl.textContent = t; sayT = sec; }
+function runTo(x, z, onArrive = null) {
+  if (me.mode !== 'free') return;
+  me.target = { x, z, d0: Math.hypot(x - me.x, z - me.z) }; me.onArrive = onArrive;
+}
+const doorOf = s => ({ x: s.x, z: s.z + 4 * heroK });
+function enterShop(id, then) {
+  const s = shops[id];
+  const d = doorOf(s);
+  runTo(d.x, d.z, () => { me.heading = Math.PI; me.mode = 'entering'; me.timer = 0; me.inside = s; me.then = then; me.door = doorOf(s); });
+}
+function finishMeal() {
+  const s = me.inside; me.inside = null; s.el.classList.remove('eating');
+  save.eaten[s.id] = (save.eaten[s.id] || 0) + 1; persist(); refresh();
+  hero.visible = true; me.mode = 'exiting'; me.timer = 0; me.full = 1;
+  say(['배부르다~!! 다음 집 가자!!', '최고야!! 🍖', '헤헤~ 맛있었다!!'][Math.floor(Math.random() * 3)], 2.2);
+}
+const EAT_LINES = ['냠냠냠!! 🍖', '우와 맛있다~!!', '더 줘! 한 그릇 더!!', '고기~!! 🍖🍖', '배부르다… 아니 아직 들어간다!'];
+
+let tour = null;
+function nextStop() {
+  if (!tour) return;
+  const left = Object.values(shops).filter(s => !tour.done.has(s.id));
+  if (!left.length) { stopTour(); toast('🍖 서울 맛집 ' + SPOTS.length + '곳 완전 정복!! 먹방왕은 나다!'); say('다 먹었다~!! 🏴‍☠️', 4); return; }
+  left.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+  const s = left[0]; tour.done.add(s.id);
+  say(s.name + ' 가자~!! 🏃', 2.5);
+  enterShop(s.id, () => setTimeout(nextStop, 500));
+}
+function startTour() { tour = { done: new Set() }; setFollow(true); $('#tour-btn').textContent = '⏹ 투어 멈추기'; $('#tour-btn').classList.add('on'); nextStop(); }
+function stopTour() { tour = null; $('#tour-btn').textContent = '🍖 맛집 투어'; $('#tour-btn').classList.remove('on'); }
+
+/* ================= HUD ================= */
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2800); };
+let gps = null; // [lat, lon]
+function refresh() {
+  $('#cnt').textContent = Object.keys(save.visited).length;
+  $('#tot').textContent = SPOTS.length;
+  $('#ate').textContent = Object.values(save.eaten).reduce((a, b) => a + b, 0);
+  const ref = gps || [me.lat, me.lng];
+  const rows = Object.values(shops).map(s => ({ s, d: distM(ref, [s.lat, s.lon]) })).sort((a, b) => a.d - b.d);
+  $('#rows').innerHTML = rows.map(({ s, d }) => `<div class="row ${save.visited[s.id] ? 'done' : ''}" data-id="${s.id}"><span class="nm">${s.name}</span>${save.eaten[s.id] ? '<span class="e">🍖' + save.eaten[s.id] + '</span>' : ''}<span class="d">${fmtD(d)}</span></div>`).join('');
+  for (const s of Object.values(shops)) {
+    const done = !!save.visited[s.id];
+    s.el.classList.toggle('done', done); s.el.textContent = (done ? '🚩 ' : '🍖 ') + s.name;
+  }
+}
+$('#rows').addEventListener('click', e => { const r = e.target.closest('[data-id]'); if (r) { openCard(r.dataset.id); flyToShop(shops[r.dataset.id]); } });
+$('#list-btn').onclick = () => $('#list').classList.toggle('hide');
+let cardId = null;
+function openCard(id) {
+  const s = shops[id]; cardId = id;
+  $('#c-name').textContent = (save.visited[id] ? '🚩 ' : '🍖 ') + s.name;
+  $('#c-menu').textContent = '먹을 것: ' + s.menu;
+  const d = distM(gps || [me.lat, me.lng], [s.lat, s.lon]);
+  $('#c-meta').textContent = (gps ? '내 위치에서 ' : '보리 선장한테서 ') + fmtD(d) + (save.eaten[id] ? ' · 보리 먹방 ' + save.eaten[id] + '회' : '') + (save.visited[id] ? ' · 실제 정복 ' + new Date(save.visited[id]).toLocaleDateString('ko-KR') : '');
+  $('#c-done').textContent = save.visited[id] ? '↩ 정복 취소' : '🚩 실제로 다녀왔어요';
+  $('#c-naver').href = 'https://map.naver.com/p/search/' + encodeURIComponent(s.name.replace(/ · .*/, ''));
+  $('#card').classList.add('on');
+}
+$('#card-x').onclick = () => $('#card').classList.remove('on');
+$('#c-go').onclick = () => { stopTour(); setFollow(true); enterShop(cardId); say('맛있는 냄새다~!!', 2); $('#card').classList.remove('on'); };
+$('#c-done').onclick = () => {
+  if (save.visited[cardId]) delete save.visited[cardId]; else conquer(cardId);
+  persist(); refresh(); openCard(cardId);
+};
+function conquer(id) {
+  if (save.visited[id]) return;
+  save.visited[id] = Date.now(); persist(); refresh();
+  toast('🚩 ' + shops[id].name + ' 정복! (' + Object.keys(save.visited).length + '/' + SPOTS.length + ')');
+}
+$('#tour-btn').onclick = () => tour ? stopTour() : startTour();
+let follow = true;
+function setFollow(on) {
+  follow = on; $('#follow-btn').classList.toggle('on', on);
+  if (on) map.easeTo({ center: [me.lng, me.lat], zoom: Math.max(map.getZoom(), 15.5), pitch: Math.max(map.getPitch(), 50), duration: 800 });
+}
+$('#follow-btn').onclick = () => setFollow(!follow);
+$('#follow-btn').classList.add('on');
+map.on('dragstart', () => { if (follow) setFollow(false); });
+function flyToShop(s) { setFollow(false); map.flyTo({ center: [s.lon, s.lat], zoom: 16.5, pitch: 60, duration: 1600 }); }
+$('#overview').onclick = () => { setFollow(false); map.flyTo({ center: [126.99, 37.548], zoom: 11.2, pitch: 40, bearing: -10, duration: 1800 }); };
+
+/* click the map to run there */
+map.on('click', e => {
+  stopTour();
+  const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]);
+  runTo(x, z);
+  if (Math.random() < .3) say(['가자~!', '모험이다!!', '이쪽이다!'][Math.floor(Math.random() * 3)], 1.5);
+});
+/* keyboard */
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (k === 'e' && near && me.mode === 'free') { stopTour(); enterShop(near.id); }
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+map.keyboard.disable();
+let near = null;
+$('#prompt').onclick = () => { if (near) { stopTour(); enterShop(near.id); } };
+
+/* GPS */
+let watchId = null, firstFix = true, gpsMarker = null;
+function setGps(t, cls) { const el = $('#gps-state'); el.textContent = t; el.className = 'pill ' + cls; }
+$('#gps-btn').onclick = () => {
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; gps = null; if (gpsMarker) { gpsMarker.remove(); gpsMarker = null; } $('#gps-btn').classList.remove('on'); setGps('📡 GPS 꺼짐', ''); refresh(); return; }
+  if (!navigator.geolocation) return setGps('📡 이 브라우저는 GPS를 못 써요', 'warn');
+  setGps('📡 위치 찾는 중...', 'warn'); firstFix = true; $('#gps-btn').classList.add('on');
+  watchId = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+};
+function onPos(p) {
+  const { latitude: lat, longitude: lon, accuracy } = p.coords;
+  gps = [lat, lon];
+  if (!gpsMarker) { const d = document.createElement('div'); d.className = 'me-dot'; gpsMarker = new maplibregl.Marker({ element: d }).setLngLat([lon, lat]).addTo(map); }
+  else gpsMarker.setLngLat([lon, lat]);
+  const far = distM(gps, [LAT0, LON0]);
+  setGps('📡 GPS 연결 · 오차 ' + fmtD(accuracy), accuracy > 500 ? 'warn' : 'on');
+  const [x, z] = toXZ([lon, lat]);
+  stopTour(); runTo(x, z);
+  if (firstFix) { setFollow(true); say(far > 30000 ? '서울 밖이네? 그래도 간다~!' : accuracy > 500 ? '여기쯤인가? (PC는 위치가 대충 나와)' : '네 위치로 간다~!!', 3); firstFix = false; }
+  const reach = Math.min(300, Math.max(150, accuracy));
+  if (accuracy <= 300) for (const s of Object.values(shops)) if (distM(gps, [s.lat, s.lon]) <= reach) conquer(s.id);
+  refresh();
+}
+function onPosErr(e) {
+  setGps(e.code === 1 ? '📡 위치 권한이 막혀 있어요' : '📡 위치를 못 찾았어요', 'warn');
+  if (e.code === 1) { navigator.geolocation.clearWatch(watchId); watchId = null; $('#gps-btn').classList.remove('on'); }
+}
+
+/* is the captain on the water? (boat on the Han river) */
+let onWater = false, waterLayers = [];
+setInterval(() => {
+  if (!waterLayers.length) return;
+  const p = map.project([me.lng, me.lat]);
+  onWater = map.queryRenderedFeatures([p.x, p.y], { layers: waterLayers }).length > 0;
+}, 250);
+
+/* ================= loop ================= */
+const clock = new THREE.Clock();
+let saveT = 0;
+const ease = (a, b, k) => a + (b - a) * k;
+function tick() {
+  const dt = Math.min(.05, clock.getDelta()), t = clock.elapsedTime;
+  // captain size: about 75 px tall on screen whatever the zoom
+  const mpp = 40075016.686 * Math.cos(me.lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
+  heroK = Math.max(.25, 75 * mpp / 7.4);
+  hero.scale.setScalar(heroK);
+  const speed = me.speed * heroK;
+
+  // --- movement (x = metres east, z = metres south of City Hall) ---
+  let mx = 0, mz = 0;
+  if (me.mode === 'free') {
+    const k = keys;
+    const kx = (k['d'] || k['arrowright'] ? 1 : 0) - (k['a'] || k['arrowleft'] ? 1 : 0);
+    const kf = (k['w'] || k['arrowup'] ? 1 : 0) - (k['s'] || k['arrowdown'] ? 1 : 0);
+    if (kx || kf) {
+      me.target = null; stopTour();
+      const b = map.getBearing() * Math.PI / 180;
+      const fx = Math.sin(b), fz = -Math.cos(b), rx = Math.cos(b), rz = Math.sin(b);
+      mx = fx * kf + rx * kx; mz = fz * kf + rz * kx;
+      const n = Math.hypot(mx, mz); mx /= n; mz /= n;
+      me.x += mx * speed * dt; me.z += mz * speed * dt;
+      if (!follow) setFollow(true);
+    } else if (me.target) {
+      const dx = me.target.x - me.x, dz = me.target.z - me.z, d = Math.hypot(dx, dz);
+      const sp = Math.max(speed, me.target.d0 / 2.5);   // long trips go faster (about 2.5 s at most)
+      me.dash = Math.min(2, Math.max(1, d / (45 * heroK)));
+      if (d <= sp * dt) { me.x = me.target.x; me.z = me.target.z; me.target = null; const cb = me.onArrive; me.onArrive = null; if (cb) cb(); }
+      else { mx = dx / d; mz = dz / d; me.x += mx * sp * dt; me.z += mz * sp * dt; }
+    }
+  }
+  me.moving = !!(mx || mz) && me.mode === 'free';
+  if (!me.moving || !me.target) me.dash = 1;
+  if (me.moving) me.heading = Math.atan2(mx, mz);
+  let dh = me.heading - hero.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+  hero.rotation.y += dh * Math.min(1, dt * 12);
+  boat.visible = onWater && me.mode === 'free';
+  me.y = onWater ? (.7 + Math.sin(t * 2) * .25) * heroK : 0;
+
+  // --- enter / eat / exit ---
+  if (me.mode === 'entering') {
+    me.timer += dt;
+    const s = me.inside, k = Math.min(1, me.timer / .7);
+    me.x = me.door.x; me.z = me.door.z - k * 3 * heroK;
+    body.scale.setScalar(1 - k * .55);
+    if (k >= 1) { hero.visible = false; me.mode = 'inside'; me.timer = 0; s.el.classList.add('eating'); say(EAT_LINES[Math.floor(Math.random() * EAT_LINES.length)], 3.4); }
+  } else if (me.mode === 'inside') {
+    me.timer += dt;
+    const s = me.inside;
+    me.fxT -= dt;
+    if (me.fxT <= 0) { me.fxT = .42 + Math.random() * .25; fxPop(['냠!', '와구와구', '쩝쩝!', '냠냠!!', '후루룩', '꿀꺽!'][Math.floor(Math.random() * 6)], [s.lon, s.lat]); }
+    if (me.timer > 3.4) finishMeal();
+  } else if (me.mode === 'exiting') {
+    me.timer += dt;
+    const k = Math.min(1, me.timer / .6);
+    body.scale.setScalar(.45 + k * .55);
+    me.heading = 0;
+    if (k >= 1) { body.scale.setScalar(1); me.mode = 'free'; me.hopT = .001; const cb = me.then; me.then = null; if (cb) cb(); }
+  }
+  me.full = Math.max(0, me.full - dt * .12);
+  const bs = 1 + me.full * .9;
+  belly.scale.set(bs, bs * .95, bs);
+  belly.position.z = .12 + me.full * .45;
+
+  // --- limbs, squash & stretch, cloth ---
+  const run = me.mode === 'free' && !onWater && me.moving;
+  const a = Math.min(1, dt * 14);
+  const free = me.mode === 'free';
+  if (run) {
+    const pace = Math.min(1.6, me.dash);
+    me.phase += dt * 15 * Math.sqrt(pace);
+    const sw = Math.sin(me.phase), bounce = Math.abs(Math.cos(me.phase));
+    legs.forEach(({ thigh, knee }, i) => {
+      const p = me.phase + (i ? Math.PI : 0);
+      thigh.rotation.x = -Math.sin(p) * (.95 + (pace - 1) * .3);
+      knee.rotation.x = Math.max(0, Math.sin(p + 1.3)) * 1.6;
+    });
+    arms.forEach(({ shoulder, elbow, s }, i) => {
+      if (pace > 1.3) { // dashing: arms swept back
+        shoulder.rotation.x = ease(shoulder.rotation.x, 1.1 + Math.sin(t * 20 + i) * .1, a); shoulder.rotation.z = s * .35; elbow.rotation.x = ease(elbow.rotation.x, -.2, a);
+      } else {
+        shoulder.rotation.x = Math.sin(me.phase + (i ? 0 : Math.PI)) * 1.1; shoulder.rotation.z = s * .14; elbow.rotation.x = -1.35;
+      }
+    });
+    // rubbery bounce: stretch in the air, squash on each foot strike
+    body.position.y = bounce * .6;
+    const st = bounce * 2 - 1;
+    body.scale.set(1 - st * .05, 1 + st * .09, 1 - st * .05);
+    const lean = pace > 1.3 ? .45 : .24;
+    torso.rotation.x = ease(torso.rotation.x, lean, a); head.rotation.x = ease(head.rotation.x, -lean * .45, a);
+    torso.rotation.y = sw * .14; hat.rotation.z = sw * .05; head.rotation.y = ease(head.rotation.y, 0, a);
+    // dust when a foot hits the ground
+    const step = Math.floor(me.phase / Math.PI);
+    if (step !== me.lastStep) { me.lastStep = step; dust(me.x - Math.sin(me.heading) * 1.2 * heroK, me.y, me.z - Math.cos(me.heading) * 1.2 * heroK); }
+  } else {
+    const br = Math.sin(t * 3);
+    legs.forEach(({ thigh, knee }) => { thigh.rotation.x = ease(thigh.rotation.x, 0, a); knee.rotation.x = ease(knee.rotation.x, 0, a); });
+    arms.forEach(({ shoulder, elbow, s }, i) => {
+      if (onWater && free && i === 1) { shoulder.rotation.x = ease(shoulder.rotation.x, -2.8, a); shoulder.rotation.z = s * (.3 + Math.sin(t * 7) * .25); elbow.rotation.x = ease(elbow.rotation.x, -.2, a); }
+      else if (me.full > .3) { shoulder.rotation.x = ease(shoulder.rotation.x, -.5, a); shoulder.rotation.z = s * .35; elbow.rotation.x = ease(elbow.rotation.x, -1.4 + Math.sin(t * 8) * .25, a); } // patting the belly
+      else if (i === 0 && free && !onWater) { shoulder.rotation.x = ease(shoulder.rotation.x, -.25, a); shoulder.rotation.z = ease(shoulder.rotation.z, s * .9, a); elbow.rotation.x = ease(elbow.rotation.x, -1.9, a); } // hand on hip
+      else { shoulder.rotation.x = ease(shoulder.rotation.x, br * .05, a); shoulder.rotation.z = ease(shoulder.rotation.z, s * .14, a); elbow.rotation.x = ease(elbow.rotation.x, -.2, a); }
+    });
+    body.position.y = br * .05;
+    if (free) body.scale.set(1 - br * .012, 1 + br * .02, 1 - br * .012);
+    torso.rotation.x = ease(torso.rotation.x, 0, a); torso.rotation.y = ease(torso.rotation.y, 0, a);
+    head.rotation.x = ease(head.rotation.x, 0, a); hat.rotation.z = ease(hat.rotation.z, 0, a);
+    head.rotation.y = ease(head.rotation.y, free && !onWater ? Math.sin(t * .7) * .35 * (Math.sin(t * .23) > .3 ? 1 : 0) : 0, Math.min(1, dt * 3)); // looks around
+  }
+  // happy hop after a meal (anticipation squash, jump, landing squash)
+  if (me.hopT > 0) {
+    me.hopT += dt / .7; const k = me.hopT;
+    if (k < .2) { const q = k / .2; body.scale.set(1 + q * .14, 1 - q * .22, 1 + q * .14); }
+    else if (k < .8) { const q = (k - .2) / .6; body.position.y += Math.sin(q * Math.PI) * 2.4; body.scale.set(.92, 1.14, .92); arms.forEach(({ shoulder, s }) => { shoulder.rotation.x = -2.6; shoulder.rotation.z = s * .5; }); }
+    else if (k < 1) { const q = (k - .8) / .2; body.scale.set(1 + (1 - q) * .12, 1 - (1 - q) * .18, 1 + (1 - q) * .12); }
+    else me.hopT = 0;
+  }
+  // coat tails and bandana tails trail behind (secondary motion)
+  const flow = run ? (me.dash > 1.3 ? 1.25 : .75) : 0;
+  coatTails.forEach(({ tail, s }) => {
+    tail.rotation.x = ease(tail.rotation.x, .08 + flow * (.55 + Math.sin(t * 16 + s) * .12) + Math.sin(t * 2.2) * .03, Math.min(1, dt * 8));
+    tail.rotation.z = ease(tail.rotation.z, s * flow * .12, a);
+  });
+  bandTails.forEach(({ tj, s }) => {
+    tj.rotation.x = ease(tj.rotation.x, .35 + flow * (.75 + Math.sin(t * 19 + s * 2) * .2) + Math.sin(t * 2.6 + s) * .06, Math.min(1, dt * 9));
+    tj.rotation.z = s * (.45 + flow * .15 + Math.sin(t * 13 + s) * flow * .08);
+  });
+
+  // --- face: blink, happy eyes, sparkle, mouth, puffed cheeks ---
+  me.blinkT -= dt;
+  if (me.blinkT < -.13) me.blinkT = 2 + Math.random() * 3;
+  const happy = me.full > .3 || me.hopT > 0 || me.mode === 'exiting';
+  const blink = me.blinkT < 0 ? .1 : 1;
+  const sparkle = free && !!near && !me.target;
+  eyes.forEach(({ eye, hl1, happy: hp, brow, cheek }) => {
+    eye.visible = !happy; hp.visible = happy;
+    eye.scale.y = ease(eye.scale.y, blink, Math.min(1, dt * 40));
+    const sh = sparkle ? 1.5 + Math.sin(t * 10) * .2 : 1; hl1.scale.setScalar(sh);
+    brow.position.y = .3 + (sparkle || happy ? .06 : 0) - (me.dash > 1.3 ? .05 : 0);
+    cheek.scale.setScalar(ease(cheek.scale.x, .5 + me.full * .6, a));
+  });
+  const laugh = happy || me.dash > 1.3 || (sayT > 0 && Math.sin(t * 14) > -.2);
+  smile.visible = !laugh; openM.visible = laugh;
+  if (laugh) openM.scale.set(1, me.dash > 1.3 ? 1.25 : .8 + Math.abs(Math.sin(t * 12)) * .35, 1);
+
+  // speed lines on long dashes when the camera follows
+  speedEl.style.opacity = follow && me.dash > 1.3 && me.moving ?Math.min(.85, (me.dash - 1.3) * .9).toFixed(2) : 0;
+
+  // dust clouds
+  for (let i = dusts.length - 1; i >= 0; i--) {
+    const d = dusts[i]; d.life += dt;
+    d.m.position.y += dt * 1.2 * heroK; d.m.scale.setScalar((.6 + d.life * 2.2) * heroK); d.m.material.opacity = Math.max(0, .8 - d.life * 1.6);
+    if (d.life > .5) { scene.remove(d.m); d.m.material.dispose(); dusts.splice(i, 1); }
+  }
+
+  hero.position.set(me.x, me.y, me.z);
+  const ll = toLngLat(me.x, me.z); me.lng = ll.lng; me.lat = ll.lat;
+
+  // nearest shop prompt
+  near = null;
+  if (me.mode === 'free' && !me.target) {
+    let best = Math.max(40, 9 * heroK);
+    for (const s of Object.values(shops)) { const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < best) { best = d; near = s; } }
+  }
+  $('#prompt').classList.toggle('on', !!near);
+  if (near) $('#prompt').textContent = '🍖 ' + near.name + ' 들어가기 (E)';
+
+  // speech bubble follows the captain (or the shop he is in)
+  if (sayT > 0) { sayT -= dt; if (sayT <= 0) bubbleEl.textContent = ''; }
+  bubble.ll = me.inside ? [me.inside.lon, me.inside.lat] : [me.lng, me.lat];
+  bubble.dy = me.inside ? -40 : -95;
+
+  // camera follows
+  if (follow && !map.isMoving()) map.jumpTo({ center: me.inside ? [me.inside.lon, me.inside.lat] : [me.lng, me.lat] });
+  else if (follow && map.isEasing && !map.isEasing()) map.jumpTo({ center: [me.lng, me.lat] });
+
+  // labels
+  const w = innerWidth, h = innerHeight, z = map.getZoom();
+  for (const L of labels) {
+    const p = map.project(L.ll);
+    const vis = p.x > -80 && p.x < w + 80 && p.y > -80 && p.y < h + 80 && !(L.bubble && !bubbleEl.textContent);
+    L.el.style.display = vis ? '' : 'none';
+    if (!vis) continue;
+    L.el.style.transform = `translate(${p.x + L.dx}px, ${p.y + L.dy}px) translate(-50%, -100%)`;
+    if (L.spot) L.el.style.fontSize = z < 12.5 ? '10px' : '12px';
+  }
+  saveT += dt; if (saveT > 3) { saveT = 0; save.ll = [+me.lng.toFixed(6), +me.lat.toFixed(6)]; persist(); }
+  map.triggerRepaint();
+  requestAnimationFrame(tick);
+}
+
+map.on('load', () => {
+  restyle();
+  waterLayers = map.getStyle().layers.filter(L => L.type === 'fill' && /water/.test(L.id)).map(L => L.id);
+  map.addLayer(heroLayer);
+  refresh();
+  tick();
+  say('배고파~!! 맛집 가자!! 🍖', 4);
+});
+window.__voyage = { map, shops, me, enterShop, startTour, runTo, setFollow, hero, say, toXZ, toLngLat };
+</script>
+</body>
+</html>
