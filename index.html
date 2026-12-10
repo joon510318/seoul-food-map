@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>보리 선장의 서울 맛집 항해</title>
+<title>쩝쩝산중</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
@@ -120,6 +120,46 @@
   @keyframes jiggle { from { rotate: -4deg; scale: 1.08; } to { rotate: 4deg; scale: 1.15; } }
   .me-dot { width: 18px; height: 18px; border-radius: 50%; background: #2f80ed; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(47,128,237,.25), 0 2px 6px rgba(0,0,0,.4); }
   .maplibregl-ctrl-attrib { font-size: 11px; }
+  /* ---- 📸 내 기록 ---- */
+  #rec { top: 80px; left: 14px; width: 330px; max-height: calc(100% - 110px); overflow-y: auto; display: none;
+    background: rgba(255,251,240,.97); border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.3); padding: 10px; }
+  #rec.on { display: block; }
+  #rec h3 { font-family: "Jua", sans-serif; font-weight: normal; margin: 4px 6px 10px; font-size: 19px; display: flex; align-items: center; }
+  #rec h3 span { flex: 1; }
+  #rec .x { border: none; background: none; font-size: 18px; cursor: pointer; padding: 4px 8px; }
+  #rec .adds { display: flex; gap: 8px; margin: 0 4px 10px; }
+  #rec .adds label { flex: 1; text-align: center; padding: 10px 8px; }
+  #rec .adds input { display: none; }
+  .rc { display: flex; gap: 10px; padding: 8px; border-radius: 14px; align-items: center; }
+  .rc:hover { background: rgba(245,195,68,.2); }
+  .rc.hl { background: rgba(245,195,68,.45); }
+  .rc img { width: 60px; height: 60px; object-fit: cover; border-radius: 12px; flex: none; cursor: pointer; }
+  .rc .bd { flex: 1; min-width: 0; }
+  .rc .nm { font-family: "Jua", sans-serif; font-size: 17px; cursor: pointer; color: var(--ink); background: none; border: none; padding: 0; text-align: left; text-decoration: underline dotted #c9a86a; }
+  .rc .nv { font-size: 12px; font-weight: 700; background: #03c75a; color: #fff; border-radius: 999px; padding: 2px 8px; text-decoration: none; margin-left: 6px; white-space: nowrap; vertical-align: 2px; }
+  .rc .ad { font-size: 12px; color: #6d5d4b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rc .dt { font-size: 11px; color: #9a8a78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rc .ed { border: none; background: none; cursor: pointer; font-size: 17px; padding: 6px; }
+  #rec .empty { font-size: 13px; color: #8a7a68; padding: 6px 8px 10px; }
+  #rform { position: fixed; inset: 0; z-index: 30; background: rgba(20,12,6,.5); display: none; place-items: center; }
+  #rform.on { display: grid; }
+  #rform .box { width: min(420px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: #fffbf0; border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+  #rform img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 14px; display: block; }
+  #rform label { display: block; font-size: 13px; margin: 12px 0 4px; color: #6d5d4b; font-weight: 700; }
+  #rform input, #rform textarea { width: 100%; font: 16px "Noto Sans KR", sans-serif; padding: 9px 12px; border: 2px solid #e8dcc4; border-radius: 12px; background: #fff; color: var(--ink); }
+  #rform input:focus, #rform textarea:focus { outline: none; border-color: var(--gold); }
+  #rform .loc { font-size: 12px; color: #8a7a68; margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #rform .loc button { font-size: 12px; padding: 4px 10px; }
+  #rform .acts { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  #rec.on ~ #prompt { display: none; }
+  .rec-pin { cursor: pointer; }
+  .rec-pin .in { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; background: #fff center/cover;
+    box-shadow: 0 0 0 2px var(--red), 0 4px 10px rgba(0,0,0,.4); }
+  .rec-pin.hl .in { animation: pinbounce .55s ease 4; }
+  @keyframes pinbounce { 50% { translate: 0 -14px; } }
+  @media (max-width: 760px) {
+    #rec { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 55%; border-radius: 18px 18px 0 0; }
+  }
 </style>
 </head>
 <body>
@@ -128,7 +168,7 @@
 <div id="speed"></div>
 <div class="hud" id="top">
 
-  <div class="title">⚓ 보리 선장의 서울 맛집 항해</div>
+  <div class="title">🍜 쩝쩝산중</div>
   <div class="pill">🚩 정복 <b id="cnt">0</b>/<span id="tot">0</span> · 🍖 먹방 <b id="ate">0</b>회</div>
   <button class="btn red" id="tour-btn">🍖 맛집 투어</button>
   <button class="btn" id="follow-btn">🎥 따라가기</button>
@@ -136,6 +176,7 @@
   <div class="pill" id="gps-state">📡 GPS 꺼짐</div>
   <button class="btn" id="overview">🧭 전체</button>
   <button class="btn" id="list-btn">📜 목록</button>
+  <button class="btn red" id="rec-btn">📸 내 기록 <b id="rec-cnt">0</b></button>
 </div>
 <div class="hud" id="list"><h3>🍖 맛집 (가까운 순)</h3><div id="rows"></div></div>
 <div class="hud" id="help">
@@ -153,6 +194,26 @@
     <a class="btn white" id="c-naver" target="_blank" rel="noopener">🗺 네이버 지도</a>
   </div>
 </div>
+<div class="hud" id="rec">
+  <h3><span>📸 내 맛집 기록</span><button class="x" id="rec-x" title="닫기">✕</button></h3>
+  <div class="adds">
+    <label class="btn red">📷 사진 찍기<input type="file" accept="image/*" capture="environment" class="rec-file"></label>
+    <label class="btn">🖼 앨범에서<input type="file" accept="image/*" class="rec-file"></label>
+  </div>
+  <div id="rec-rows"></div>
+</div>
+<div id="rform"><div class="box">
+  <img id="rf-img" alt="">
+  <label for="rf-name">식당 이름</label><input id="rf-name" autocomplete="off" placeholder="예: 순희네 빈대떡">
+  <label for="rf-addr">주소</label><input id="rf-addr" autocomplete="off" placeholder="주소 찾는 중...">
+  <div class="loc"><span id="rf-loc">📍 위치 찾는 중...</span><button class="btn white" id="rf-reloc" type="button">📍 지금 위치로 다시 잡기</button></div>
+  <label for="rf-memo">메모</label><textarea id="rf-memo" rows="2" placeholder="먹은 메뉴, 한 줄 평"></textarea>
+  <div class="acts">
+    <button class="btn red" id="rf-save" type="button">💾 저장</button>
+    <button class="btn white" id="rf-cancel" type="button">취소</button>
+    <button class="btn white" id="rf-del" type="button">🗑 삭제</button>
+  </div>
+</div></div>
 <button class="hud btn red" id="prompt"></button>
 <div class="hud" id="toast"></div>
 <div class="hud" id="err">3D 지도를 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침(F5) 해주세요.</div>
@@ -821,7 +882,197 @@ map.on('load', () => {
   tick();
   say('배고파~!! 맛집 가자!! 🍖', 4);
 });
-window.__voyage = { map, shops, me, enterShop, startTour, runTo, setFollow, hero, say, toXZ, toLngLat };
+/* ================= 📸 내 기록: photo + GPS + address ================= */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const recDB = new Promise((res, rej) => {
+  const r = indexedDB.open('jjeop-records', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('recs', { keyPath: 'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+async function recTx(mode, fn) {
+  const db = await recDB;
+  return new Promise((res, rej) => {
+    const t = db.transaction('recs', mode), q = fn(t.objectStore('recs'));
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+  });
+}
+let recs = [], draft = null, addrTouched = false;
+const recUrl = {}, recPins = {};
+const urlOf = r => recUrl[r.id] || (recUrl[r.id] = URL.createObjectURL(r.photo));
+function naverUrl(r) {
+  const gu = ((r.addr || '').match(/(\S+(?:구|군))(?=\s|$)/) || [])[1];
+  const q = r.name ? r.name + (gu ? ' ' + gu : '') : r.addr;
+  return q ? 'https://map.naver.com/p/search/' + encodeURIComponent(q) : '';
+}
+function renderRecs() {
+  recs.sort((a, b) => b.t - a.t);
+  $('#rec-cnt').textContent = recs.length;
+  $('#rec-rows').innerHTML = recs.length ? recs.map(r => {
+    const nv = naverUrl(r);
+    return `<div class="rc" data-id="${esc(r.id)}"><img src="${urlOf(r)}" alt="" data-act="go">
+      <div class="bd"><div><button class="nm" data-act="go" type="button">${esc(r.name || '이름 없는 맛집')}</button>${nv ? `<a class="nv" href="${esc(nv)}" target="_blank" rel="noopener">N 네이버지도</a>` : ''}</div>
+      <div class="ad">${esc(r.addr || '주소 없음')}</div>
+      <div class="dt">${new Date(r.t).toLocaleDateString('ko-KR')}${r.memo ? ' · ' + esc(r.memo) : ''}</div></div>
+      <button class="ed" data-act="edit" type="button" title="수정">✏️</button></div>`;
+  }).join('') : '<div class="empty">아직 기록이 없어요. 맛집에서 사진을 찍어 남겨보세요!</div>';
+  const ids = new Set(recs.map(r => r.id));
+  for (const id in recPins) if (!ids.has(id)) { recPins[id].remove(); delete recPins[id]; }
+  for (const r of recs) {
+    let m = recPins[r.id];
+    if (!m) {
+      const el = document.createElement('div'); el.className = 'rec-pin'; el.innerHTML = '<div class="in"></div>';
+      el.addEventListener('click', e => { e.stopPropagation(); showRecPanel(true); goRec(r.id); });
+      m = recPins[r.id] = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([r.lng, r.lat]).addTo(map);
+    }
+    m.setLngLat([r.lng, r.lat]);
+    m.getElement().title = r.name || '이름 없는 맛집';
+    m.getElement().firstChild.style.backgroundImage = 'url("' + urlOf(r) + '")';
+  }
+}
+async function loadRecs() {
+  try { recs = (await recTx('readonly', st => st.getAll())) || []; } catch (e) { recs = []; toast('기록 저장소를 열 수 없어요 😢'); }
+  renderRecs();
+}
+function showRecPanel(on) { $('#rec').classList.toggle('on', on); $('#rec-btn').classList.toggle('on', on); }
+$('#rec-btn').onclick = () => showRecPanel(!$('#rec').classList.contains('on'));
+$('#rec-x').onclick = () => showRecPanel(false);
+function goRec(id) {
+  const r = recs.find(x => x.id === id); if (!r) return;
+  stopTour(); setFollow(false);
+  if (innerWidth <= 760) showRecPanel(false);
+  map.flyTo({ center: [r.lng, r.lat], zoom: 17.6, pitch: 60, duration: 1800 });
+  document.querySelectorAll('.rc.hl').forEach(e => e.classList.remove('hl'));
+  const row = document.querySelector('.rc[data-id="' + CSS.escape(id) + '"]'); if (row) row.classList.add('hl');
+  const pin = recPins[id] && recPins[id].getElement();
+  if (pin) { pin.classList.remove('hl'); void pin.offsetWidth; pin.classList.add('hl'); }
+  toast('📍 ' + (r.name || '이름 없는 맛집') + (r.addr ? ' · ' + r.addr : ''));
+}
+$('#rec-rows').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'), row = e.target.closest('.rc'); if (!a || !row) return;
+  if (a.dataset.act === 'go') goRec(row.dataset.id);
+  if (a.dataset.act === 'edit') { const r = recs.find(x => x.id === row.dataset.id); if (r) openForm({ ...r }); }
+});
+
+/* photo helpers */
+async function readExifGps(file) {
+  const buf = await file.slice(0, 256 * 1024).arrayBuffer(), v = new DataView(buf);
+  if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return null;
+  let o = 2;
+  while (o + 10 < v.byteLength) {
+    const m = v.getUint16(o), len = v.getUint16(o + 2);
+    if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
+      const t = o + 10, le = v.getUint16(t) === 0x4949;
+      const u16 = p => v.getUint16(t + p, le), u32 = p => v.getUint32(t + p, le);
+      const ifd0 = u32(4), n = u16(ifd0); let gp = 0;
+      for (let i = 0; i < n; i++) { const e = ifd0 + 2 + i * 12; if (u16(e) === 0x8825) gp = u32(e + 8); }
+      if (!gp) return null;
+      const g = {}, gn = u16(gp);
+      for (let i = 0; i < gn; i++) {
+        const e = gp + 2 + i * 12, tag = u16(e);
+        if (tag === 1 || tag === 3) g[tag] = String.fromCharCode(v.getUint8(t + e + 8));
+        if (tag === 2 || tag === 4) { const off = u32(e + 8), r = k => u32(off + k * 8) / u32(off + k * 8 + 4); g[tag] = r(0) + r(1) / 60 + r(2) / 3600; }
+      }
+      if (!isFinite(g[2]) || !isFinite(g[4]) || (!g[2] && !g[4])) return null;
+      return { lat: g[1] === 'S' ? -g[2] : g[2], lng: g[3] === 'W' ? -g[4] : g[4] };
+    }
+    if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) break;
+    o += 2 + len;
+  }
+  return null;
+}
+function shrink(file, max = 1280) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob(b => b ? res(b) : rej(new Error('jpeg')), 'image/jpeg', .82);
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('image')); };
+    im.src = u;
+  });
+}
+async function revGeo(lat, lng) {
+  const u = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=ko&lat=' + lat + '&lon=' + lng;
+  const j = await (await fetch(u)).json(), a = j.address || {};
+  const parts = [a.province || a.state, a.city, a.borough || a.county || a.city_district, a.quarter || a.suburb || a.neighbourhood, a.road, a.house_number]
+    .filter((p, i, arr) => p && arr.indexOf(p) === i);
+  const poi = ['amenity', 'shop', 'tourism'].includes(j.category) ? j.name : '';
+  return { addr: parts.join(' ') || j.display_name || '', poi };
+}
+function setDraftLoc(lat, lng, src) {
+  if (!draft) return;
+  draft.lat = +lat.toFixed(6); draft.lng = +lng.toFixed(6);
+  $('#rf-loc').textContent = src;
+  const d = draft;
+  revGeo(lat, lng).then(({ addr, poi }) => {
+    if (draft !== d) return;
+    if (!addrTouched) $('#rf-addr').value = addr;
+    if (poi && !$('#rf-name').value) $('#rf-name').placeholder = '혹시 "' + poi + '"?';
+  }).catch(() => { if (draft === d && !addrTouched && !$('#rf-addr').value) $('#rf-addr').placeholder = '주소를 못 찾았어요. 직접 적어주세요'; });
+}
+function locateDraft() {
+  $('#rf-loc').textContent = '📍 위치 찾는 중...';
+  const fallback = why => { const c = map.getCenter(); setDraftLoc(c.lat, c.lng, '🗺 지도 가운데 위치 (' + why + ')'); };
+  if (!navigator.geolocation) return fallback('GPS 없음');
+  navigator.geolocation.getCurrentPosition(
+    p => setDraftLoc(p.coords.latitude, p.coords.longitude, '📍 현재 GPS 위치 (±' + Math.round(p.coords.accuracy) + 'm)'),
+    () => gps ? setDraftLoc(gps[0], gps[1], '📍 마지막 GPS 위치') : fallback('GPS를 못 잡았어요'),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+}
+function openForm(r) {
+  draft = r; addrTouched = false;
+  $('#rf-img').src = urlOf(r);
+  $('#rf-name').value = r.name || ''; $('#rf-name').placeholder = '예: 순희네 빈대떡';
+  $('#rf-addr').value = r.addr || ''; $('#rf-addr').placeholder = '주소 찾는 중...';
+  $('#rf-memo').value = r.memo || '';
+  $('#rf-del').style.display = r.isNew ? 'none' : ''; $('#rf-del').textContent = '🗑 삭제'; delete $('#rf-del').dataset.sure;
+  if (!r.isNew) $('#rf-loc').textContent = '📍 저장된 위치 ' + r.lat.toFixed(5) + ', ' + r.lng.toFixed(5);
+  $('#rform').classList.add('on');
+}
+function closeForm() {
+  if (draft && draft.isNew && recUrl[draft.id]) { URL.revokeObjectURL(recUrl[draft.id]); delete recUrl[draft.id]; }
+  draft = null; $('#rform').classList.remove('on');
+}
+document.querySelectorAll('.rec-file').forEach(inp => inp.addEventListener('change', async () => {
+  const file = inp.files && inp.files[0]; inp.value = ''; if (!file) return;
+  let photo, exif = null;
+  try { exif = await readExifGps(file); } catch (e) {}
+  try { photo = await shrink(file); } catch (e) { toast('사진을 읽을 수 없어요 😢'); return; }
+  openForm({ id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), photo, t: Date.now(), name: '', addr: '', memo: '', lat: null, lng: null, isNew: true });
+  if (exif) setDraftLoc(exif.lat, exif.lng, '📷 사진에 저장된 촬영 위치');
+  else locateDraft();
+}));
+$('#rf-addr').addEventListener('input', () => { addrTouched = true; });
+$('#rf-reloc').onclick = () => { addrTouched = false; locateDraft(); };
+$('#rf-cancel').onclick = closeForm;
+$('#rform').addEventListener('click', e => { if (e.target.id === 'rform') closeForm(); });
+$('#rf-save').onclick = async () => {
+  if (!draft) return;
+  if (draft.lat == null) { const c = map.getCenter(); draft.lat = +c.lat.toFixed(6); draft.lng = +c.lng.toFixed(6); }
+  const { isNew, ...r } = draft;
+  r.name = $('#rf-name').value.trim(); r.addr = $('#rf-addr').value.trim(); r.memo = $('#rf-memo').value.trim();
+  try { await recTx('readwrite', st => st.put(r)); } catch (e) { toast('저장 실패 😢 ' + (e && e.message || '')); return; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  recs = recs.filter(x => x.id !== r.id).concat(r);
+  draft = null; $('#rform').classList.remove('on');
+  renderRecs(); showRecPanel(true); goRec(r.id);
+  toast((isNew ? '📸 기록 저장! ' : '✏️ 수정 완료! ') + (r.name || ''));
+  if (isNew) say('여기 맛집 기억해둘게~!', 2.5);
+};
+$('#rf-del').onclick = async () => {
+  const b = $('#rf-del');
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '정말 지울까요? 한 번 더 누르세요'; return; }
+  const id = draft.id;
+  try { await recTx('readwrite', st => st.delete(id)); } catch (e) { toast('삭제 실패 😢'); return; }
+  recs = recs.filter(x => x.id !== id);
+  if (recUrl[id]) { URL.revokeObjectURL(recUrl[id]); delete recUrl[id]; }
+  draft = null; $('#rform').classList.remove('on'); renderRecs(); toast('🗑 기록을 지웠어요');
+};
+loadRecs();
+
+window.__voyage = { recs: () => recs, openForm, goRec, setDraftLoc,  map, shops, me, enterShop, startTour, runTo, setFollow, hero, say, toXZ, toLngLat };
 </script>
 </body>
 </html>
