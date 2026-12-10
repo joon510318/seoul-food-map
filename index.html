@@ -152,6 +152,19 @@
   #rform .loc button { font-size: 12px; padding: 4px 10px; }
   #rform .acts { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
   #rec.on ~ #prompt { display: none; }
+  .sync { display: block; width: calc(100% - 8px); margin: -4px 4px 10px; text-align: left; border: none; cursor: pointer; border-radius: 10px;
+    padding: 6px 10px; font: 12px "Noto Sans KR", sans-serif; background: #efe6d2; color: #6d5d4b; }
+  .sync.ok { background: #e3f4e6; color: #2d7a3e; }
+  .sync.busy { background: #fff3cf; color: #8a6a10; }
+  .sync.err { background: #fde3df; color: #b2362a; }
+  #sform { position: fixed; inset: 0; z-index: 31; background: rgba(20,12,6,.5); display: none; place-items: center; }
+  #sform.on { display: grid; }
+  #sform .box { width: min(420px, calc(100% - 24px)); background: #fffbf0; border-radius: 20px; padding: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+  #sform h3 { font-family: "Jua", sans-serif; font-weight: normal; font-size: 21px; margin: 0 0 8px; }
+  #sform p { font-size: 13px; color: #6d5d4b; margin: 0 0 12px; line-height: 1.55; }
+  #sform input { width: 100%; font: 16px "Noto Sans KR", sans-serif; padding: 9px 12px; border: 2px solid #e8dcc4; border-radius: 12px; background: #fff; }
+  #sform .msg { font-size: 13px; min-height: 18px; margin-top: 8px; }
+  #sform .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   .rec-pin { cursor: pointer; }
   .rec-pin .in { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; background: #fff center/cover;
     box-shadow: 0 0 0 2px var(--red), 0 4px 10px rgba(0,0,0,.4); }
@@ -195,6 +208,7 @@
 </div>
 <div class="hud" id="rec">
   <h3><span>📸 내 맛집 기록</span><button class="x" id="rec-x" title="닫기">✕</button></h3>
+  <button class="sync off" id="sync-st" type="button">☁️ 동기화 꺼짐 · 눌러서 연결</button>
   <div class="adds">
     <label class="btn red">📷 사진 찍기<input type="file" accept="image/*" capture="environment" class="rec-file"></label>
     <label class="btn">🖼 앨범에서<input type="file" accept="image/*" class="rec-file"></label>
@@ -211,6 +225,17 @@
     <button class="btn red" id="rf-save" type="button">💾 저장</button>
     <button class="btn white" id="rf-cancel" type="button">취소</button>
     <button class="btn white" id="rf-del" type="button">🗑 삭제</button>
+  </div>
+</div></div>
+<div id="sform"><div class="box">
+  <h3>☁️ 폰 · PC 기록 동기화</h3>
+  <p>기록과 사진을 GitHub 비공개 저장소 <b>joon510318/jjeop-data</b>에 저장해서, 폰과 PC가 같은 기록을 보게 해요. 약 25초마다 자동으로 맞춰져요.<br>GitHub에서 만든 토큰(github_pat_로 시작)을 붙여넣으세요.</p>
+  <input id="sf-tok" type="password" placeholder="github_pat_..." autocomplete="off" spellcheck="false">
+  <div class="msg" id="sf-msg"></div>
+  <div class="acts">
+    <button class="btn red" id="sf-save" type="button">🔗 연결</button>
+    <button class="btn white" id="sf-off" type="button">연결 끊기</button>
+    <button class="btn white" id="sf-x" type="button">닫기</button>
   </div>
 </div></div>
 <button class="hud btn red" id="prompt"></button>
@@ -1049,6 +1074,7 @@ $('#rf-save').onclick = async () => {
   if (draft.lat == null) { const c = map.getCenter(); draft.lat = +c.lat.toFixed(6); draft.lng = +c.lng.toFixed(6); }
   const { isNew, ...r } = draft;
   r.name = $('#rf-name').value.trim(); r.addr = $('#rf-addr').value.trim(); r.memo = $('#rf-memo').value.trim();
+  r.u = Date.now(); if (isNew) r.pu = false;
   try { await recTx('readwrite', st => st.put(r)); } catch (e) { toast('저장 실패 😢 ' + (e && e.message || '')); return; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   recs = recs.filter(x => x.id !== r.id).concat(r);
@@ -1056,6 +1082,7 @@ $('#rf-save').onclick = async () => {
   renderRecs(); showRecPanel(true); goRec(r.id);
   toast((isNew ? '📸 기록 저장! ' : '✏️ 수정 완료! ') + (r.name || ''));
   if (isNew) say('여기 맛집 기억해둘게~!', 2.5);
+  syncSoon();
 };
 $('#rf-del').onclick = async () => {
   const b = $('#rf-del');
@@ -1063,10 +1090,131 @@ $('#rf-del').onclick = async () => {
   const id = draft.id;
   try { await recTx('readwrite', st => st.delete(id)); } catch (e) { toast('삭제 실패 😢'); return; }
   recs = recs.filter(x => x.id !== id);
+  tomb[id] = Date.now(); saveTomb(); syncSoon();
   if (recUrl[id]) { URL.revokeObjectURL(recUrl[id]); delete recUrl[id]; }
   draft = null; $('#rform').classList.remove('on'); renderRecs(); toast('🗑 기록을 지웠어요');
 };
-loadRecs();
+/* ---- ☁️ GitHub sync (private repo joon510318/jjeop-data) ---- */
+const GH_REPO = 'joon510318/jjeop-data';
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let ghTok = lsGet('jjeop-gh-token', '');
+const tomb = lsGet('jjeop-tomb', {}), tombGone = lsGet('jjeop-tomb-gone', {});
+const saveTomb = () => { lsSet('jjeop-tomb', tomb); lsSet('jjeop-tomb-gone', tombGone); };
+let syncing = false, syncAgain = false, syncT = null, lastSha = null;
+const ghFetch = (url, opt = {}) => fetch('https://api.github.com/repos/' + GH_REPO + url, { cache: 'no-cache', ...opt,
+  headers: { Authorization: 'Bearer ' + ghTok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.headers || {}) } });
+const ghFile = (path, opt) => ghFetch('/contents/' + path, opt);
+const b64enc = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+const b64dec = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+const ver = r => r.u || r.t;
+const metaOf = r => ({ id: r.id, t: r.t, u: ver(r), name: r.name || '', addr: r.addr || '', memo: r.memo || '', lat: r.lat, lng: r.lng });
+const dropUrl = id => { if (recUrl[id]) { URL.revokeObjectURL(recUrl[id]); delete recUrl[id]; } };
+function setSync(t, cls) { const el = $('#sync-st'); el.textContent = t; el.className = 'sync ' + cls; }
+const syncSoon = () => { clearTimeout(syncT); syncT = setTimeout(syncNow, 800); };
+async function syncNow() {
+  if (!ghTok) return setSync('☁️ 동기화 꺼짐 · 눌러서 연결', 'off');
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      let remote = [], sha = null;
+      const res = await ghFile('records.json');
+      if (res.status === 401) throw new Error('토큰이 맞지 않아요. 다시 연결해주세요');
+      if (res.status === 404) {
+        const chk = await ghFetch('');
+        if (!chk.ok) throw new Error('저장소에 접근할 수 없어요 (토큰 권한 확인)');
+      } else if (!res.ok) throw new Error('GitHub 응답 오류 ' + res.status);
+      else {
+        const j = await res.json(); sha = j.sha;
+        remote = JSON.parse(new TextDecoder().decode(b64dec(j.content))).records || [];
+      }
+      if (sha && sha === lastSha && !recs.some(r => !r.pu) && !Object.keys(tomb).some(id => !tombGone[id]) && !syncAgain) {
+        const dirty = recs.some(r => { const rr = remote.find(x => x.id === r.id); return !rr || rr.u < ver(r); });
+        if (!dirty) break;
+      }
+      const R = new Map(remote.map(r => [r.id, r]));
+      let changed = false, needPush = false;
+      setSync('⏳ 동기화 중...', 'busy');
+      // pull: remote → this device
+      for (const rr of remote) {
+        const loc = recs.find(x => x.id === rr.id);
+        if (rr.del) {
+          if (loc && ver(loc) <= rr.u) { await recTx('readwrite', st => st.delete(rr.id)); recs = recs.filter(x => x.id !== rr.id); dropUrl(rr.id); changed = true; }
+          continue;
+        }
+        if (tomb[rr.id] && tomb[rr.id] >= rr.u) { needPush = true; continue; }
+        if (!loc || ver(loc) < rr.u) {
+          let photo = loc && loc.photo;
+          if (!photo) {
+            const pr = await ghFile('photos/' + rr.id + '.jpg', { headers: { Accept: 'application/vnd.github.raw' } });
+            if (!pr.ok) continue;
+            photo = new Blob([await pr.arrayBuffer()], { type: 'image/jpeg' });
+          }
+          const nr = { ...rr, photo, pu: true };
+          await recTx('readwrite', st => st.put(nr));
+          recs = recs.filter(x => x.id !== nr.id).concat(nr); if (!loc) dropUrl(nr.id);
+          changed = true;
+        }
+      }
+      if (changed) renderRecs();
+      // push: this device → remote
+      for (const loc of recs) { const rr = R.get(loc.id); if (!rr || rr.u < ver(loc) || !loc.pu) needPush = true; }
+      for (const id in tomb) { const rr = R.get(id); if ((rr && !rr.del && rr.u <= tomb[id]) || !tombGone[id]) needPush = true; }
+      if (!needPush) { lastSha = sha; break; }
+      for (const loc of recs) if (!loc.pu) {
+        const bytes = new Uint8Array(await loc.photo.arrayBuffer());
+        const pr = await ghFile('photos/' + loc.id + '.jpg', { method: 'PUT', body: JSON.stringify({ message: 'photo ' + loc.id, content: b64enc(bytes) }) });
+        if (!pr.ok && pr.status !== 422) throw new Error('사진 올리기 실패 (' + pr.status + ')');
+        loc.pu = true; await recTx('readwrite', st => st.put(loc));
+      }
+      const out = new Map(R);
+      for (const loc of recs) { const rr = out.get(loc.id); if (!rr || rr.u < ver(loc)) out.set(loc.id, metaOf(loc)); }
+      for (const id in tomb) { const rr = out.get(id); if (!rr || rr.u <= tomb[id]) out.set(id, { id, del: true, u: tomb[id] }); }
+      const json = JSON.stringify({ app: '쩝쩝산중', updated: Date.now(), records: [...out.values()] }, null, 1);
+      const same = sha && JSON.stringify(remote) === JSON.stringify([...out.values()]);
+      if (!same) {
+        const put = await ghFile('records.json', { method: 'PUT', body: JSON.stringify({ message: 'sync', content: b64enc(new TextEncoder().encode(json)), ...(sha ? { sha } : {}) }) });
+        if (put.status === 409 || put.status === 422) continue;          // another device pushed first: pull again
+        if (!put.ok) throw new Error('기록 올리기 실패 (' + put.status + ')');
+        lastSha = (await put.json()).content.sha;
+      } else lastSha = sha;
+      for (const id in tomb) if (!tombGone[id]) {
+        const m = await ghFile('photos/' + id + '.jpg');
+        if (m.ok) { const j = await m.json(); await ghFile('photos/' + id + '.jpg', { method: 'DELETE', body: JSON.stringify({ message: 'delete ' + id, sha: j.sha }) }); }
+        if (m.ok || m.status === 404) tombGone[id] = 1;
+      }
+      saveTomb();
+      break;
+    }
+    setSync('☁️ 동기화됨 · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 'ok');
+  } catch (e) {
+    setSync('⚠️ ' + (e && e.message || '동기화 실패') + ' (다시 시도 중)', 'err');
+  }
+  syncing = false;
+  if (syncAgain) { syncAgain = false; syncSoon(); }
+}
+$('#sync-st').onclick = () => { $('#sf-tok').value = ghTok; $('#sf-msg').textContent = ghTok ? '연결되어 있어요.' : ''; $('#sform').classList.add('on'); };
+$('#sf-x').onclick = () => $('#sform').classList.remove('on');
+$('#sform').addEventListener('click', e => { if (e.target.id === 'sform') $('#sform').classList.remove('on'); });
+$('#sf-off').onclick = () => { ghTok = ''; lsSet('jjeop-gh-token', ''); lastSha = null; $('#sf-tok').value = ''; $('#sf-msg').textContent = '연결을 끊었어요. 기록은 이 기기에 그대로 남아 있어요.'; syncNow(); };
+$('#sf-save').onclick = async () => {
+  const t = $('#sf-tok').value.trim(); if (!t) { $('#sf-msg').textContent = '토큰을 붙여넣어 주세요.'; return; }
+  $('#sf-msg').textContent = '확인 중...';
+  try {
+    const r = await fetch('https://api.github.com/repos/' + GH_REPO, { cache: 'no-cache', headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' } });
+    if (!r.ok) { $('#sf-msg').textContent = r.status === 401 ? '❌ 토큰이 올바르지 않아요.' : '❌ jjeop-data 저장소에 접근 권한이 없어요. (' + r.status + ')'; return; }
+    const j = await r.json();
+    if (j.permissions && !j.permissions.push) { $('#sf-msg').textContent = '❌ 읽기 권한만 있어요. Contents를 Read and write로 해주세요.'; return; }
+  } catch (e) { $('#sf-msg').textContent = '❌ 인터넷 연결을 확인해주세요.'; return; }
+  ghTok = t; lsSet('jjeop-gh-token', t); lastSha = null;
+  $('#sf-msg').textContent = '✅ 연결됐어요! 바로 동기화할게요.';
+  setTimeout(() => $('#sform').classList.remove('on'), 900);
+  syncNow();
+};
+loadRecs().then(syncNow);
+setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 25000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
 
 window.__voyage = { recs: () => recs, openForm, goRec, setDraftLoc,  map, shops, me, enterShop, startTour, runTo, setFollow, hero, say, toXZ, toLngLat };
 </script>
