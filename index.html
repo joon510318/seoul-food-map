@@ -65,6 +65,8 @@
   .tsub { display: flex; gap: 6px; }
   .tsub .btn { flex: 1; padding: 8px 12px; white-space: nowrap; }
   .tsub { flex-wrap: wrap; max-width: calc(100vw - 28px); }
+  .tsub .btn.sync-b { flex: 0 0 auto; padding: 8px 9px; font-size: 13px; }
+  @media (max-width: 760px) { .tsub { flex-wrap: nowrap; } .tsub .btn { padding: 8px 6px; font-size: 14px; } .tsub .btn.sync-b { padding: 8px 7px; font-size: 12px; } }
   .btn.sync-b.ok { background: #e3f4e6; color: #2d7a3e; }
   .btn.sync-b.busy { background: #fff3cf; color: #8a6a10; }
   .btn.sync-b.err { background: #fde3df; color: #b2362a; }
@@ -212,7 +214,7 @@
 <button class="stop-btn" id="stop-r" type="button">⏸ 멈춤</button>
 <div id="speed"></div>
 <div class="hud" id="top">
-  <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button><button class="btn" id="view-btn">👁 View</button><button class="btn" id="here-btn">📍 현위치로</button><button class="btn sync-b off" id="sync-st" type="button" title="동기화 꺼짐 · 눌러서 연결">☁️ 동기화</button></div></div>
+  <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button><button class="btn" id="view-btn">👁 View</button><button class="btn" id="here-btn">📍 현위치로</button><button class="btn sync-b off" id="sync-st" type="button" title="동기화 꺼짐 · 눌러서 연결">동기화</button></div></div>
   <button class="btn red" id="rec-btn">🍽 뭐 먹었지? <b id="rec-cnt">0</b></button>
 </div>
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
@@ -1500,7 +1502,6 @@ const metaOf = r => ({ id: r.id, t: r.t, u: ver(r), name: r.name || '', addr: r.
 const dropUrl = id => { if (recUrl[id]) { URL.revokeObjectURL(recUrl[id]); delete recUrl[id]; } };
 function setSync(t, cls) {   // the title-card button shows the state by colour; the full text is its tooltip
   const el = $('#sync-st'); el.title = t; el.className = 'btn sync-b ' + cls;
-  el.textContent = { busy: '⏳ 동기화', err: '⚠️ 동기화', ok: '☁️ 동기화 ✓' }[cls] || '☁️ 동기화';
 }
 const syncSoon = () => { clearTimeout(syncT); syncT = setTimeout(syncNow, 800); };
 async function syncNow() {
