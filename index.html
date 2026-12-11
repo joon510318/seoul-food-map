@@ -879,10 +879,17 @@ function exitView() {
 $('#view-btn').onclick = () => view ? exitView() : enterView();
 map.on('click', e => { if (view) { const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]); walkTo(x, z); } });
 // swipe sideways to look around while standing still
-let lookX = null;
-map.getCanvasContainer().addEventListener('pointerdown', e => { if (view) lookX = e.clientX; });
-addEventListener('pointermove', e => { if (view && lookX !== null) { if (!me.moving) me.heading -= (e.clientX - lookX) * .006; lookX = e.clientX; } });
+// about 20 degrees for every centimetre swiped (1 cm = 37.8 CSS px), at most 180 degrees per swipe
+const LOOK_PER_PX = (20 * Math.PI / 180) / 37.8;
+let lookX = null, lookH = 0;
+map.getCanvasContainer().addEventListener('pointerdown', e => { if (view) { lookX = e.clientX; lookH = me.heading; } });
+addEventListener('pointermove', e => {
+  if (!view || lookX === null || me.moving) return;
+  const turn = Math.max(-Math.PI, Math.min(Math.PI, (e.clientX - lookX) * LOOK_PER_PX));
+  me.heading = lookH + turn;
+});
 addEventListener('pointerup', () => { lookX = null; });
+addEventListener('pointercancel', () => { lookX = null; });
 
 /* is the captain on the water? (boat on the Han river) */
 let onWater = false, waterLayers = [];
@@ -1086,8 +1093,74 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+/* close-up detail: asphalt, sidewalks, lane paint and windowed walls (zoom 16.5+) */
+function windowPattern(wall, glass, frame) {
+  const W = 32, H = 32, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = wall; g.fillRect(0, 0, W, H);
+  g.fillStyle = frame; g.fillRect(6, 7, 20, 17);
+  g.fillStyle = glass; g.fillRect(8, 9, 16, 13);
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(9, 10, 5, 11);
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 28, W, 4);
+  return { width: W, height: H, data: new Uint8Array(g.getImageData(0, 0, W, H).data.buffer) };
+}
+function addDetail() {
+  const pats = { 'win-a': ['#f3e3c9', '#7fa7c6', '#fff8ec'], 'win-b': ['#e9cdb4', '#6f93b5', '#fbefe2'], 'win-c': ['#d9d3cf', '#5f86a8', '#f2f2f2'], 'win-d': ['#cfc3e6', '#6a86b8', '#f4f0fb'] };
+  for (const [id, cl] of Object.entries(pats)) if (!map.hasImage(id)) map.addImage(id, windowPattern(...cl));
+  const layers = map.getStyle().layers;
+  const firstSymbol = (layers.find(L => L.type === 'symbol') || {}).id;
+  const bld = layers.find(L => L.type === 'fill-extrusion');
+  // metres -> pixels at the map's latitude
+  const pxPerM = z => 2 ** z * 512 / (40075016.686 * Math.cos(LAT0 * Math.PI / 180));
+  const W = m => ['interpolate', ['exponential', 2], ['zoom'], 15, m * pxPerM(15), 22, m * pxPerM(22)];
+  const roadW = ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 22, 'secondary', 16, 'tertiary', 11, 'minor', 7, 'service', 4.5, 3];
+  const notTunnel = ['!=', ['get', 'brunnel'], 'tunnel'];
+  const cars = ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]];
+  const big = ['in', ['get', 'class'], ['literal', ['trunk', 'primary', 'secondary', 'tertiary']]];
+  const base = { source: 'openmaptiles', 'source-layer': 'transportation', minzoom: 16.5 };
+  const mw = m => ['interpolate', ['exponential', 2], ['zoom'], 15, ['*', m, pxPerM(15)], 22, ['*', m, pxPerM(22)]];
+  const add = L => { if (!map.getLayer(L.id)) map.addLayer({ ...base, ...L }, firstSymbol); };
+  add({ id: 'd-sidewalk', type: 'line', filter: ['all', notTunnel, cars, ['!=', ['get', 'class'], 'service']], layout: { 'line-join': 'round', 'line-cap': 'butt' },
+    paint: { 'line-color': '#d8d2c4', 'line-width': mw(['+', roadW, 7]) } });
+  add({ id: 'd-curb', type: 'line', filter: ['all', notTunnel, cars], layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#b9b3a6', 'line-width': mw(['+', roadW, .8]) } });
+  add({ id: 'd-asphalt', type: 'line', filter: ['all', notTunnel, cars], layout: { 'line-join': 'round' },
+    paint: { 'line-color': ['match', ['get', 'class'], 'service', '#7d8187', '#5d6168'], 'line-width': mw(roadW) } });
+  add({ id: 'd-footpath', type: 'line', filter: ['all', notTunnel, ['==', ['get', 'class'], 'path']], layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: { 'line-color': '#e6d7b8', 'line-width': W(2.6) } });
+  add({ id: 'd-center', type: 'line', filter: ['all', notTunnel, big], paint: { 'line-color': '#f2c230', 'line-width': W(.18), 'line-gap-width': W(.25) } });
+  for (const [id, side] of [['d-lane-l', -1], ['d-lane-r', 1]])
+    add({ id, type: 'line', filter: ['all', notTunnel, big],
+      paint: { 'line-color': '#f4f4f4', 'line-width': W(.15), 'line-dasharray': [20, 30], 'line-offset': mw(['*', side, ['/', roadW, 4]]) } });
+  add({ id: 'd-minor-mid', type: 'line', filter: ['all', notTunnel, ['==', ['get', 'class'], 'minor']],
+    paint: { 'line-color': '#f4f4f4', 'line-width': W(.15), 'line-dasharray': [20, 30] } });
+  add({ id: 'd-edge', type: 'line', filter: ['all', notTunnel, big], paint: { 'line-color': '#f4f4f4', 'line-width': W(.15), 'line-gap-width': mw(['-', roadW, 1.2]) } });
+  if (bld && !map.getLayer('d-buildings')) {
+    map.setLayerZoomRange(bld.id, 13.5, 16.5);
+    const h = ['coalesce', ['get', 'render_height'], 10];
+    map.addLayer({ id: 'd-buildings', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: 16.5,
+      filter: bld.filter || ['all'],
+      paint: {
+        'fill-extrusion-pattern': ['step', h, 'win-a', 12, 'win-b', 30, 'win-c', 80, 'win-d'],
+        'fill-extrusion-height': h,
+        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+        'fill-extrusion-opacity': 1,
+      } }, firstSymbol);
+    // plain roofs on top, so windows show only on the walls
+    map.addLayer({ id: 'd-roofs', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: 16.5,
+      filter: bld.filter || ['all'],
+      paint: {
+        'fill-extrusion-color': ['step', h, '#e7d2b2', 12, '#d9b99c', 30, '#c4bcb6', 80, '#b6a8d4'],
+        'fill-extrusion-base': h,
+        'fill-extrusion-height': ['+', h, .35],
+        'fill-extrusion-opacity': 1,
+      } }, firstSymbol);
+  }
+}
+
 map.on('load', () => {
   restyle();
+  try { addDetail(); } catch (e) { console.warn('detail', e); }
   waterLayers = map.getStyle().layers.filter(L => L.type === 'fill' && /water/.test(L.id)).map(L => L.id);
   map.addLayer(heroLayer);
   refresh();
