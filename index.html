@@ -192,6 +192,9 @@
   .rec-pin .in { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; background: #fff center/cover;
     box-shadow: 0 0 0 2px var(--red), 0 4px 10px rgba(0,0,0,.4); }
   .rec-pin.hl .in { animation: pinbounce .55s ease 4; }
+  .near-pin { display: flex; align-items: center; gap: 5px; background: #fff; border: 2px solid #03c75a; border-radius: 14px;
+    padding: 3px 5px 3px 9px; font: 700 13px "Noto Sans KR", sans-serif; color: #2b2118; box-shadow: 0 3px 8px rgba(0,0,0,.35); white-space: nowrap; }
+  .near-pin a { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #03c75a; color: #fff; text-decoration: none; font: 900 12px Arial, sans-serif; }
   @keyframes pinbounce { 50% { translate: 0 -14px; } }
   @media (max-width: 760px) {
     #rec { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 55%; border-radius: 18px 18px 0 0; }
@@ -205,7 +208,7 @@
 <button class="stop-btn" id="stop-r" type="button">⏸ 멈춤</button>
 <div id="speed"></div>
 <div class="hud" id="top">
-  <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button><button class="btn" id="view-btn">👁 View</button></div></div>
+  <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button><button class="btn" id="view-btn">👁 View</button><button class="btn" id="here-btn">📍 현위치로</button></div></div>
   <button class="btn red" id="rec-btn">🍽 뭐 먹었지? <b id="rec-cnt">0</b></button>
 </div>
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
@@ -300,6 +303,7 @@ const SPOTS = [ // food streets / markets (areas, not single shops)
 
 /* 동네별 추천 맛집 (웹 검색·블로그·매체 추천 모음, 2026-12) */
 const TOP10 = {"gwangjang":["순희네빈대떡","박가네빈대떡","육회자매집","부촌육회","창신육회","모녀김밥","원조누드치즈김밥","은성횟집","고향칼국수","전라도횟집"],"nogari":["을지OB베어","만선호프","뮌헨호프","우래옥","평래옥","조선옥","산수갑산","안동장","을지로골목집","지하식당"],"ikseon":["미갈매기살","익선반주","찬양집","리치런치","광주집","익선애뜻","온천집","익선121","창화당","서울커피"],"tongin":["원조할머니기름떡볶이","정할머니기름떡볶이","통인시장 도시락카페","효자베이커리","체부동잔치집","영화루","토속촌삼계탕","메밀꽃필무렵","계단집","누하의숲"],"namdaemun":["중앙갈치식당","희락","내고향식당","왕성식당","전주식당","부원면옥","은호식당","가메골손왕만두","진주회관","남대문시장 칼국수골목"],"sindang":["마복림떡볶이","아이러브신당동","바로그집","우리집떡볶이","우정","일등수제비","계류관","무학","금돼지식당","옥경이네건생선"],"jangchung":["뚱뚱이할머니집","평안도족발집","평양면옥","태극당","필동면옥","필동함박","사랑방칼국수","진고개","금돼지식당","라연"],"wangsimni":["정은이네곱창","왕십리소곱창","광주서울곱창","제일곱창","황소곱창","대도식당"],"mangwon":["오튀김밥","바삭마차","우이락","홍두깨손칼국수","망원동티라미수","만동제과","옥동식","대충유원지"],"yeonnam":["툭툭누들타이","하하","향미","야키토리묵","진어참치","두루미","숲길정육점","바다회사랑","파롤앤랑그","커피리브레"],"gongdeok":["오향족발","마포소문난원조족발","마포유가궁중족발","마포왕족발","한방족발","역전회관","마포진짜원조최대포","을밀대","굴다리식당","조박집"],"itaewon":["페트라","알페도","보르고한남","장강중류","주파카","롸카두들 내쉬빌 핫치킨","카오산","노머시버거","이태원터렛","바토스"],"seongsu":["어니언 성수","빵의정석","옹근달","아꼬떼뒤파르크","홈볼트","자연도소금빵","베통","밀스","대림창고","소문난성수감자탕"],"noryangjin":["형제상회","진주식당","목포상회","전라상회","손선장"],"sillim":["미림","삼촌네","또순이원조순대","미자네","호남집영미네","브라더"],"garak":["한영상회","영재수산","강진수산","을지로연탄구이 가락점","대원정육식당"],"eungam":["시골감자국","태조대림감자국","이화감자국","언니네분식"],"garosu":["정돈프리미엄","투뿔등심 가로수길점","킹콩스테이크","현대낙지","이목스모크다이닝"],"daerim":["봉선마라탕","줘마양다리구이"],"songridan":["오린지","꼬앙드파리","니엔테","그리지하우스","피제리아라고","서보","도요스6가","고도식","신양로스터스","폼커피"]};
+const TOP_GEO = {"gwangjang":[["순희네빈대떡",37.570614,127.000712],["박가네빈대떡",37.564416,127.001505],["육회자매집",37.570537,126.999922],["부촌육회",37.570425,126.999958],["창신육회",37.570463,126.999885]],"nogari":[["만선호프",37.567029,126.991812],["우래옥",37.568071,126.998742],["평래옥",37.564915,126.990401],["조선옥",37.566774,126.993425],["산수갑산",37.565419,126.995317],["안동장",37.566153,126.99158],["을지로골목집",37.565611,126.990127],["지하식당",37.565746,127.000214]],"ikseon":[["찬양집",37.57281,126.990262],["창화당",37.572899,126.989666]],"tongin":[["체부동잔치집",37.576554,126.971491],["영화루",37.580127,126.969042],["토속촌삼계탕",37.57768,126.971528],["메밀꽃필무렵",37.573063,126.987017],["누하의숲",37.57878,126.96873]],"namdaemun":[["희락",37.559933,126.977136],["내고향식당",37.559963,126.977045],["왕성식당",37.560011,126.976998],["전주식당",37.558163,126.974924],["진주회관",37.56225,126.974488],["남대문시장 칼국수골목",37.55935,126.977442]],"sindang":[["마복림떡볶이",37.563275,127.015108],["우정",37.562894,127.014937],["일등수제비",37.570052,127.018608],["계류관",37.566086,127.020302],["금돼지식당",37.557181,127.01171],["옥경이네건생선",37.566098,127.019536]],"jangchung":[["뚱뚱이할머니집",37.560412,127.005894],["평안도족발집",37.560117,127.006025],["평양면옥",37.563257,127.006694],["태극당",37.559493,127.005056],["필동면옥",37.560389,126.996931],["필동함박",37.560851,126.996268],["사랑방칼국수",37.553988,127.009201],["진고개",37.563013,126.992833],["금돼지식당",37.557181,127.01171],["라연",37.555515,127.00518]],"wangsimni":[["황소곱창",37.559843,127.040736],["대도식당",37.567308,127.030554]],"mangwon":[["바삭마차",37.555329,126.906576],["옥동식",37.552653,126.914488]],"yeonnam":[["향미",37.5629,126.926712],["야키토리묵",37.564663,126.924569],["진어참치",37.560706,126.92074],["바다회사랑",37.560412,126.92103]],"gongdeok":[["오향족발",37.544895,126.953987],["마포왕족발",37.544572,126.951815],["마포진짜원조최대포",37.544609,126.952013],["조박집",37.540039,126.944064]],"itaewon":[["알페도",37.534392,126.99312],["카오산",37.533585,126.992922]],"seongsu":[["어니언 성수",37.544714,127.058232],["홈볼트",37.540091,127.05559],["자연도소금빵",37.542307,127.055526],["대림창고",37.541825,127.056459],["소문난성수감자탕",37.543045,127.054459]],"noryangjin":[["진주식당",37.515092,126.93912]],"sillim":[],"garak":[],"eungam":[],"garosu":[["정돈프리미엄",37.519752,127.021043],["킹콩스테이크",37.523845,127.023452],["현대낙지",37.523605,127.023374],["이목스모크다이닝",37.521086,127.019138]],"daerim":[],"songridan":[["고도식",37.510354,127.10866]]}; // [name, lat, lon] found on OpenStreetMap
 const TOP10_AREA = {"gwangjang":"광장시장","nogari":"을지로","ikseon":"익선동","tongin":"서촌","namdaemun":"남대문","sindang":"신당동","jangchung":"중구","wangsimni":"왕십리","mangwon":"망원동","yeonnam":"연남동","gongdeok":"마포","itaewon":"용산구","seongsu":"성수동","noryangjin":"노량진","sillim":"신림 순대타운","garak":"가락시장","eungam":"응암동","garosu":"신사동","daerim":"대림","songridan":"송파구"};
 
 /* ================= saved progress ================= */
@@ -681,6 +685,7 @@ let near = null;
 
 /* GPS */
 let watchId = null, firstFix = true, gpsMarker = null;
+let browse = false;   // true after tapping the map: the captain stays where you tapped until "현위치로"
 function startGps() {
   if (!navigator.geolocation || watchId !== null) return;
   firstFix = true;
@@ -693,8 +698,8 @@ function onPos(p) {
   else gpsMarker.setLngLat([lon, lat]);
   const far = distM(gps, [LAT0, LON0]);
   const [x, z] = toXZ([lon, lat]);
-  if (!view) { stopTour(); runTo(x, z); }
-  if (firstFix && !view) { setFollow(true); say(far > 30000 ? '서울 밖이네? 그래도 간다~!' : accuracy > 500 ? '여기쯤인가? (PC는 위치가 대충 나와)' : '네 위치로 간다~!!', 3); firstFix = false; }
+  if (!view && !browse) { stopTour(); runTo(x, z); }
+  if (firstFix && !view && !browse) { setFollow(true); say(far > 30000 ? '서울 밖이네? 그래도 간다~!' : accuracy > 500 ? '여기쯤인가? (PC는 위치가 대충 나와)' : '네 위치로 간다~!!', 3); firstFix = false; }
   const reach = Math.min(300, Math.max(150, accuracy));
   if (accuracy <= 300) for (const s of Object.values(shops)) if (distM(gps, [s.lat, s.lon]) <= reach) conquer(s.id);
   refresh();
@@ -883,10 +888,71 @@ function exitView() {
   map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   map.setMaxPitch(75);
   map.easeTo({ center: [me.lng, me.lat], zoom: 16.2, pitch: 58, duration: 900 });
-  if (gps) { const [x, z] = toXZ([gps[1], gps[0]]); runTo(x, z); }
+  if (gps && !browse) { const [x, z] = toXZ([gps[1], gps[0]]); runTo(x, z); }
 }
 $('#view-btn').onclick = () => view ? exitView() : enterView();
-map.on('click', e => { if (view) { const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]); walkTo(x, z); } });
+map.on('click', e => {
+  const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]);
+  if (view) return walkTo(x, z);
+  goSpot(e.lngLat.lng, e.lngLat.lat, x, z);
+});
+/* tap anywhere: the captain goes there and nearby picks (TOP10 + my records, 30 m) pop up */
+const NEAR_M = 30;
+let nearPins = [];
+function circle(lng, lat, m) {
+  const pts = [], k = 360 / (2 * Math.PI * 6371000);
+  for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push([lng + Math.sin(a) * m * k / Math.cos(lat * Math.PI / 180), lat + Math.cos(a) * m * k]); }
+  return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } };
+}
+function setRing(f) {
+  const data = { type: 'FeatureCollection', features: f ? [f] : [] };
+  if (map.getSource('near')) return map.getSource('near').setData(data);
+  if (!f) return;
+  map.addSource('near', { type: 'geojson', data });
+  map.addLayer({ id: 'near-fill', type: 'fill', source: 'near', paint: { 'fill-color': '#03c75a', 'fill-opacity': .12 } });
+  map.addLayer({ id: 'near-line', type: 'line', source: 'near', paint: { 'line-color': '#03c75a', 'line-width': 2, 'line-dasharray': [2, 1.5] } });
+}
+function clearNear() { nearPins.forEach(m => m.remove()); nearPins = []; setRing(null); }
+function goSpot(lng, lat, x, z) {
+  stopTour(); browse = true; setFollow(false);
+  me.target = null; me.onArrive = null;
+  const d = Math.hypot(x - me.x, z - me.z);
+  if (d > 800) { me.x = x; me.z = z; for (let i = 0; i < 6; i++) dust(x, 0, z); }   // far away: hop straight there
+  else runTo(x, z);
+  map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 17.5), duration: 700 });
+  clearNear(); setRing(circle(lng, lat, NEAR_M));
+  const here = [lat, lng];
+  let n = 0; const placed = [];
+  for (const [id, list] of Object.entries(TOP_GEO)) for (const [name, plat, plon] of list) {
+    if (distM(here, [plat, plon]) > NEAR_M) continue;
+    const stack = placed.filter(p => distM(p, [plat, plon]) < 15).length; placed.push([plat, plon]);   // pins close together stack upward
+    const el = document.createElement('div'); el.className = 'near-pin';
+    const sp = document.createElement('span'); sp.textContent = '⭐ ' + name;
+    const a = document.createElement('a'); a.textContent = 'N'; a.title = '네이버 지도에서 보기'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = 'https://map.naver.com/p/search/' + encodeURIComponent((TOP10_AREA[id] || '') + ' ' + name);
+    el.append(sp, a); el.addEventListener('click', ev => ev.stopPropagation());
+    nearPins.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -4 - stack * 32] }).setLngLat([plon, plat]).addTo(map)); n++;
+  }
+  for (const r of recs) {
+    if (distM(here, [r.lat, r.lng]) > NEAR_M) continue;
+    n++;
+    const pin = recPins[r.id] && recPins[r.id].getElement();
+    if (pin) { pin.classList.remove('hl'); void pin.offsetWidth; pin.classList.add('hl'); }
+  }
+  say(n ? '여기 30m 안에 맛집 ' + n + '곳!' : '여긴 30m 안에 맛집이 없네...', 2.5);
+}
+function goHere() {
+  if (view) exitView();
+  browse = false; clearNear(); stopTour();
+  if (!gps) { startGps(); return toast('📡 아직 현재 위치를 못 잡았어요'); }
+  const [x, z] = toXZ([gps[1], gps[0]]);
+  me.target = null; me.onArrive = null;
+  if (Math.hypot(x - me.x, z - me.z) > 800) { me.x = x; me.z = z; } else runTo(x, z);
+  follow = true;
+  map.flyTo({ center: [gps[1], gps[0]], zoom: Math.max(map.getZoom(), 16.5), pitch: Math.max(map.getPitch(), 50), duration: 1200 });
+  say('지금 내 위치로 돌아왔어!', 2);
+}
+$('#here-btn').onclick = goHere;
 // swipe sideways to look around while standing still
 // about 40 degrees for every centimetre swiped (1 cm = 37.8 CSS px), at most 180 degrees per swipe.
 // Standing still the captain turns; while walking only the camera looks around (lookOff).
