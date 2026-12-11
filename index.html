@@ -54,14 +54,17 @@
   .bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
 
   .hud { position: fixed; z-index: 10; }
-  #top { top: 14px; left: 14px; right: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+  #top { top: 14px; left: 14px; right: 14px; display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; pointer-events: none; }
   #top > * { pointer-events: auto; }
   .title {
     font-family: "Jua", sans-serif; font-size: 24px; color: #fff; text-shadow: 0 3px 0 #8f1f17, 0 5px 10px rgba(0,0,0,.35);
-    background: linear-gradient(135deg, rgba(226,59,46,.92), rgba(240,100,47,.92)); padding: 6px 14px 6px 8px; border-radius: 16px;
-    display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, rgba(226,59,46,.92), rgba(240,100,47,.92)); padding: 7px 20px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.25);
   }
-  .title img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; }
+  .tcol { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .tsub { display: flex; gap: 6px; }
+  .tsub .btn { flex: 1; padding: 8px 12px; white-space: nowrap; }
+  .title { white-space: nowrap; }
   .pill { background: rgba(255,251,240,.95); border-radius: 999px; padding: 8px 14px; font-size: 14px; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
   .pill b { color: var(--red); }
   .btn {
@@ -72,11 +75,9 @@
   .btn.white { background: #fff; }
   .btn.on { background: #2b1d12; color: var(--gold); }
   .btn:hover { filter: brightness(1.08); }
-  #gps-state.on { color: #1a8f3a; }
-  #gps-state.warn { color: #b26a00; }
 
   #list {
-    top: 80px; right: 14px; width: 280px; max-height: calc(100% - 180px); overflow-y: auto;
+    top: 124px; right: 14px; width: 280px; max-height: calc(100% - 180px); overflow-y: auto;
     background: rgba(255,251,240,.95); border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.3); padding: 10px;
   }
   #list h3 { font-family: "Jua", sans-serif; font-weight: normal; margin: 4px 6px 8px; font-size: 18px; }
@@ -131,7 +132,7 @@
   .me-dot { width: 18px; height: 18px; border-radius: 50%; background: #2f80ed; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(47,128,237,.25), 0 2px 6px rgba(0,0,0,.4); }
   .maplibregl-ctrl-attrib { font-size: 11px; }
   /* ---- 📸 내 기록 ---- */
-  #rec { top: 80px; left: 14px; width: 330px; max-height: calc(100% - 110px); overflow-y: auto; display: none;
+  #rec { top: 124px; left: 14px; width: 330px; max-height: calc(100% - 110px); overflow-y: auto; display: none;
     background: rgba(255,251,240,.97); border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.3); padding: 10px; }
   #rec.on { display: block; }
   #rec h3 { font-family: "Jua", sans-serif; font-weight: normal; margin: 4px 6px 10px; font-size: 19px; display: flex; align-items: center; }
@@ -190,13 +191,7 @@
 <div id="labels"></div>
 <div id="speed"></div>
 <div class="hud" id="top">
-
-  <div class="title">🍜 쩝쩝산중</div>
-  <button class="btn" id="follow-btn">🎥 따라가기</button>
-  <button class="btn" id="gps-btn">📍 GPS</button>
-  <div class="pill" id="gps-state">📡 GPS 꺼짐</div>
-  <button class="btn" id="overview">🧭 전체</button>
-  <button class="btn" id="list-btn">📜 목록</button>
+  <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button></div></div>
   <button class="btn red" id="rec-btn">📸 내 기록 <b id="rec-cnt">0</b></button>
 </div>
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
@@ -650,11 +645,9 @@ function conquer(id) {
 }
 let follow = true;
 function setFollow(on) {
-  follow = on; $('#follow-btn').classList.toggle('on', on);
+  follow = on;
   if (on) map.easeTo({ center: [me.lng, me.lat], zoom: Math.max(map.getZoom(), 15.5), pitch: Math.max(map.getPitch(), 50), duration: 800 });
 }
-$('#follow-btn').onclick = () => setFollow(!follow);
-$('#follow-btn').classList.add('on');
 map.on('dragstart', () => { if (follow) setFollow(false); });
 function flyToShop(s) { setFollow(false); map.flyTo({ center: [s.lon, s.lat], zoom: 16.5, pitch: 60, duration: 1600 }); }
 $('#overview').onclick = () => { setFollow(false); map.flyTo({ center: [126.99, 37.548], zoom: 11.2, pitch: 40, bearing: -10, duration: 1800 }); };
@@ -664,6 +657,7 @@ map.on('click', e => {
   stopTour();
   const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]);
   runTo(x, z);
+  if (!follow) setFollow(true);
   if (Math.random() < .3) say(['가자~!', '모험이다!!', '이쪽이다!'][Math.floor(Math.random() * 3)], 1.5);
 });
 /* keyboard */
@@ -681,20 +675,17 @@ $('#prompt').onclick = () => { if (near) { stopTour(); enterShop(near.id); } };
 
 /* GPS */
 let watchId = null, firstFix = true, gpsMarker = null;
-function setGps(t, cls) { const el = $('#gps-state'); el.textContent = t; el.className = 'pill ' + cls; }
-$('#gps-btn').onclick = () => {
-  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; gps = null; if (gpsMarker) { gpsMarker.remove(); gpsMarker = null; } $('#gps-btn').classList.remove('on'); setGps('📡 GPS 꺼짐', ''); refresh(); return; }
-  if (!navigator.geolocation) return setGps('📡 이 브라우저는 GPS를 못 써요', 'warn');
-  setGps('📡 위치 찾는 중...', 'warn'); firstFix = true; $('#gps-btn').classList.add('on');
+function startGps() {
+  if (!navigator.geolocation || watchId !== null) return;
+  firstFix = true;
   watchId = navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
-};
+}
 function onPos(p) {
   const { latitude: lat, longitude: lon, accuracy } = p.coords;
   gps = [lat, lon];
   if (!gpsMarker) { const d = document.createElement('div'); d.className = 'me-dot'; gpsMarker = new maplibregl.Marker({ element: d }).setLngLat([lon, lat]).addTo(map); }
   else gpsMarker.setLngLat([lon, lat]);
   const far = distM(gps, [LAT0, LON0]);
-  setGps('📡 GPS 연결 · 오차 ' + fmtD(accuracy), accuracy > 500 ? 'warn' : 'on');
   const [x, z] = toXZ([lon, lat]);
   stopTour(); runTo(x, z);
   if (firstFix) { setFollow(true); say(far > 30000 ? '서울 밖이네? 그래도 간다~!' : accuracy > 500 ? '여기쯤인가? (PC는 위치가 대충 나와)' : '네 위치로 간다~!!', 3); firstFix = false; }
@@ -703,9 +694,10 @@ function onPos(p) {
   refresh();
 }
 function onPosErr(e) {
-  setGps(e.code === 1 ? '📡 위치 권한이 막혀 있어요' : '📡 위치를 못 찾았어요', 'warn');
-  if (e.code === 1) { navigator.geolocation.clearWatch(watchId); watchId = null; $('#gps-btn').classList.remove('on'); }
+  if (e.code === 1) { navigator.geolocation.clearWatch(watchId); watchId = null; toast('📡 위치 권한이 꺼져 있어요'); }
 }
+startGps();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) startGps(); });
 
 /* is the captain on the water? (boat on the Han river) */
 let onWater = false, waterLayers = [];
