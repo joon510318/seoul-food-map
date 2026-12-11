@@ -182,7 +182,6 @@
 <div class="hud" id="top">
 
   <div class="title">🍜 쩝쩝산중</div>
-  <button class="btn red" id="tour-btn">🍖 맛집 투어</button>
   <button class="btn" id="follow-btn">🎥 따라가기</button>
   <button class="btn" id="gps-btn">📍 GPS</button>
   <div class="pill" id="gps-state">📡 GPS 꺼짐</div>
@@ -594,8 +593,8 @@ function nextStop() {
   say(s.name + ' 가자~!! 🏃', 2.5);
   enterShop(s.id, () => setTimeout(nextStop, 500));
 }
-function startTour() { tour = { done: new Set() }; setFollow(true); $('#tour-btn').textContent = '⏹ 투어 멈추기'; $('#tour-btn').classList.add('on'); nextStop(); }
-function stopTour() { tour = null; $('#tour-btn').textContent = '🍖 맛집 투어'; $('#tour-btn').classList.remove('on'); }
+function startTour() { tour = { done: new Set() }; setFollow(true); nextStop(); }
+function stopTour() { tour = null; }
 
 /* ================= HUD ================= */
 const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2800); };
@@ -633,7 +632,6 @@ function conquer(id) {
   save.visited[id] = Date.now(); persist(); refresh();
   toast('🚩 ' + shops[id].name + ' 정복! (' + Object.keys(save.visited).length + '/' + SPOTS.length + ')');
 }
-$('#tour-btn').onclick = () => tour ? stopTour() : startTour();
 let follow = true;
 function setFollow(on) {
   follow = on; $('#follow-btn').classList.toggle('on', on);
