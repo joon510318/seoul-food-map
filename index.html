@@ -581,7 +581,7 @@ SPOTS.forEach(([id, name, lat, lon, menu]) => {
 /* ================= captain state machine ================= */
 const [sx, sz] = toXZ(startLL);
 const me = { x: sx, z: sz, y: 0, heading: 0, phase: 0, moving: false, lat: startLL[1], lng: startLL[0],
-  target: null, onArrive: null, mode: 'free', inside: null, timer: 0, speed: 26, full: 0,
+  target: null, onArrive: null, mode: 'free', inside: null, timer: 0, speed: 52, full: 0,
   hopT: 0, blinkT: 2.5, fxT: 0, lastStep: 0, dash: 0, then: null };
 let sayT = 0;
 function say(t, sec = 3) { bubbleEl.textContent = t; sayT = sec; }
@@ -707,7 +707,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) star
 
 /* ================= 👁 View: walk behind the captain, on roads only ================= */
 let view = false;
-const VIEW_ZOOM = 20.4, VIEW_PITCH = 74, VIEW_PAD = .3, VIEW_K = .75, VIEW_SPEED = 7;
+const VIEW_ZOOM = 20.4, VIEW_PITCH = 74, VIEW_PAD = .3, VIEW_K = .75, VIEW_SPEED = 14;
 const MAP_K = 1.5;   // on the normal map the captain is a fixed ~11 m tall (about a big bus) at every zoom
 let camYaw = null;   // smoothed View camera direction
 const NO_WALK = new Set(['motorway', 'rail', 'transit', 'ferry', 'aerialway', 'busway']);
@@ -1138,6 +1138,17 @@ function windowPattern(wall, glass, frame, S = 32) {
   g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 28 * k, W, 4 * k);
   return { width: W, height: H, data: new Uint8Array(g.getImageData(0, 0, W, H).data.buffer) };
 }
+// map labels: keep restaurants, places, buildings and transit; drop every other kind of shop
+const SHOP_CLASSES = ['shop', 'grocery', 'clothing_store', 'alcohol_shop', 'butcher', 'pharmacy', 'bank', 'atm', 'hairdresser', 'laundry',
+  'music', 'office', 'car', 'fuel', 'dentist', 'doctors', 'veterinary', 'gymnastics', 'yoga', 'sports_centre', 'hackerspace', 'bicycle_rental'];
+const KEEP_SUB = ['marketplace', 'mall', 'department_store'];
+function hideShops() {
+  const drop = ['all', ['in', ['get', 'class'], ['literal', SHOP_CLASSES]], ['!', ['in', ['get', 'subclass'], ['literal', KEEP_SUB]]]];
+  for (const L of map.getStyle().layers) {
+    if (L['source-layer'] !== 'poi') continue;
+    map.setFilter(L.id, L.filter ? ['all', L.filter, ['!', drop]] : ['!', drop]);
+  }
+}
 function addDetail() {
   const pats = { 'win-a': ['#f3e3c9', '#7fa7c6', '#fff8ec'], 'win-b': ['#e9cdb4', '#6f93b5', '#fbefe2'], 'win-c': ['#d9d3cf', '#5f86a8', '#f2f2f2'], 'win-d': ['#cfc3e6', '#6a86b8', '#f4f0fb'] };
   // windows keep one real size (one per WIN_M metres) instead of multiplying as you zoom in:
@@ -1204,6 +1215,7 @@ function addDetail() {
 map.on('load', () => {
   restyle();
   try { addDetail(); } catch (e) { console.warn('detail', e); }
+  try { hideShops(); } catch (e) { console.warn('poi', e); }
   waterLayers = map.getStyle().layers.filter(L => L.type === 'fill' && /water/.test(L.id)).map(L => L.id);
   map.addLayer(heroLayer);
   refresh();
