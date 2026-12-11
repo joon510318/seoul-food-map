@@ -204,7 +204,7 @@
 </div>
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
 <div class="hud" id="help">
-  <b>조작</b> &nbsp;땅 클릭 = 그리로 달리기 · <b>WASD / 방향키</b> = 직접 뛰기<br>
+  <b>조작</b> &nbsp;<b>WASD / 방향키</b> = 직접 뛰기<br>
   가게 앞에서 <b>E</b> = 들어가기 · 드래그 = 돌리기 · 휠 = 확대
 </div>
 <div class="hud" id="card">
@@ -661,13 +661,6 @@ map.on('dragstart', () => { if (follow) setFollow(false); });
 function flyToShop(s) { setFollow(false); map.flyTo({ center: [s.lon, s.lat], zoom: 16.5, pitch: 60, duration: 1600 }); }
 $('#overview').onclick = () => { setFollow(false); map.flyTo({ center: [126.99, 37.548], zoom: 11.2, pitch: 40, bearing: -10, duration: 1800 }); };
 
-/* click the map to run there */
-map.on('click', e => {
-  stopTour();
-  const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]);
-  runTo(x, z);
-  if (Math.random() < .3) say(['가자~!', '모험이다!!', '이쪽이다!'][Math.floor(Math.random() * 3)], 1.5);
-});
 /* keyboard */
 const keys = {};
 addEventListener('keydown', e => {
