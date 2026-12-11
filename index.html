@@ -94,6 +94,14 @@
     background: rgba(255,251,240,.97); border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); padding: 16px 20px; display: none;
   }
   #card.on { display: block; }
+  #card { max-height: calc(100% - 150px); overflow-y: auto; }
+  .top10-h { font-family: "Jua", sans-serif; font-size: 16px; margin: 0 0 6px; }
+  .top10 { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: t; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+  .top10 li { counter-increment: t; display: flex; align-items: center; gap: 6px; font-size: 14px; min-width: 0; }
+  .top10 li::before { content: counter(t); flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--gold); font: 12px/20px "Jua", sans-serif; text-align: center; }
+  .top10 li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top10 .nv { flex: none; width: 20px; height: 20px; border-radius: 5px; background: #03c75a; color: #fff; font: 900 13px/20px Arial, sans-serif; text-align: center; text-decoration: none; }
+  @media (max-width: 420px) { .top10 { grid-template-columns: 1fr; } }
   #card h2 { font-family: "Jua", sans-serif; font-weight: normal; margin: 0 0 4px; font-size: 24px; }
   #card .menu { font-size: 15px; margin-bottom: 4px; }
   #card .meta { font-size: 13px; color: #8a7a68; margin-bottom: 12px; }
@@ -192,7 +200,7 @@
 <div id="speed"></div>
 <div class="hud" id="top">
   <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button></div></div>
-  <button class="btn red" id="rec-btn">📸 내 기록 <b id="rec-cnt">0</b></button>
+  <button class="btn red" id="rec-btn">🍽 뭐 먹었지? <b id="rec-cnt">0</b></button>
 </div>
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
 <div class="hud" id="help">
@@ -204,14 +212,14 @@
   <h2 id="c-name"></h2>
   <div class="menu" id="c-menu"></div>
   <div class="meta" id="c-meta"></div>
+  <div class="top10-h">👍 이 동네 추천 맛집 TOP 10</div>
+  <ol class="top10" id="c-top"></ol>
   <div class="acts">
-    <button class="btn red" id="c-go">🏃 달려가서 먹기</button>
-    <button class="btn" id="c-done">🚩 실제로 다녀왔어요</button>
     <a class="btn white" id="c-naver" target="_blank" rel="noopener">🗺 네이버 지도</a>
   </div>
 </div>
 <div class="hud" id="rec">
-  <h3><span>📸 내 맛집 기록</span><button class="x" id="rec-x" title="닫기">✕</button></h3>
+  <h3><span>🍽 뭐 먹었지?</span><button class="x" id="rec-x" title="닫기">✕</button></h3>
   <button class="sync off" id="sync-st" type="button">☁️ 동기화 꺼짐 · 눌러서 연결</button>
   <div class="adds">
     <label class="btn red">📷 사진 찍기<input type="file" accept="image/*" capture="environment" class="rec-file"></label>
@@ -286,6 +294,10 @@ const SPOTS = [ // food streets / markets (areas, not single shops)
   ['songridan', '송리단길', 37.5100, 127.1080, '골목 맛집'],
 ];
 
+
+/* 동네별 추천 맛집 (웹 검색·블로그·매체 추천 모음, 2026-12) */
+const TOP10 = {"gwangjang":["순희네빈대떡","박가네빈대떡","육회자매집","부촌육회","창신육회","모녀김밥","원조누드치즈김밥","은성횟집","고향칼국수","전라도횟집"],"nogari":["을지OB베어","만선호프","뮌헨호프","우래옥","평래옥","조선옥","산수갑산","안동장","을지로골목집","지하식당"],"ikseon":["미갈매기살","익선반주","찬양집","리치런치","광주집","익선애뜻","온천집","익선121","창화당","서울커피"],"tongin":["원조할머니기름떡볶이","정할머니기름떡볶이","통인시장 도시락카페","효자베이커리","체부동잔치집","영화루","토속촌삼계탕","메밀꽃필무렵","계단집","누하의숲"],"namdaemun":["중앙갈치식당","희락","내고향식당","왕성식당","전주식당","부원면옥","은호식당","가메골손왕만두","진주회관","남대문시장 칼국수골목"],"sindang":["마복림떡볶이","아이러브신당동","바로그집","우리집떡볶이","우정","일등수제비","계류관","무학","금돼지식당","옥경이네건생선"],"jangchung":["뚱뚱이할머니집","평안도족발집","평양면옥","태극당","필동면옥","필동함박","사랑방칼국수","진고개","금돼지식당","라연"],"wangsimni":["정은이네곱창","왕십리소곱창","광주서울곱창","제일곱창","황소곱창","대도식당"],"mangwon":["오튀김밥","바삭마차","우이락","홍두깨손칼국수","망원동티라미수","만동제과","옥동식","대충유원지"],"yeonnam":["툭툭누들타이","하하","향미","야키토리묵","진어참치","두루미","숲길정육점","바다회사랑","파롤앤랑그","커피리브레"],"gongdeok":["오향족발","마포소문난원조족발","마포유가궁중족발","마포왕족발","한방족발","역전회관","마포진짜원조최대포","을밀대","굴다리식당","조박집"],"itaewon":["페트라","알페도","보르고한남","장강중류","주파카","롸카두들 내쉬빌 핫치킨","카오산","노머시버거","이태원터렛","바토스"],"seongsu":["어니언 성수","빵의정석","옹근달","아꼬떼뒤파르크","홈볼트","자연도소금빵","베통","밀스","대림창고","소문난성수감자탕"],"noryangjin":["형제상회","진주식당","목포상회","전라상회","손선장"],"sillim":["미림","삼촌네","또순이원조순대","미자네","호남집영미네","브라더"],"garak":["한영상회","영재수산","강진수산","을지로연탄구이 가락점","대원정육식당"],"eungam":["시골감자국","태조대림감자국","이화감자국","언니네분식"],"garosu":["정돈프리미엄","투뿔등심 가로수길점","킹콩스테이크","현대낙지","이목스모크다이닝"],"daerim":["봉선마라탕","줘마양다리구이"],"songridan":["오린지","꼬앙드파리","니엔테","그리지하우스","피제리아라고","서보","도요스6가","고도식","신양로스터스","폼커피"]};
+const TOP10_AREA = {"gwangjang":"광장시장","nogari":"을지로","ikseon":"익선동","tongin":"서촌","namdaemun":"남대문","sindang":"신당동","jangchung":"중구","wangsimni":"왕십리","mangwon":"망원동","yeonnam":"연남동","gongdeok":"마포","itaewon":"용산구","seongsu":"성수동","noryangjin":"노량진","sillim":"신림 순대타운","garak":"가락시장","eungam":"응암동","garosu":"신사동","daerim":"대림","songridan":"송파구"};
 
 /* ================= saved progress ================= */
 const KEY = 'seoul-voyage-v1';
@@ -628,16 +640,17 @@ function openCard(id) {
   $('#c-menu').textContent = '먹을 것: ' + s.menu;
   const d = distM(gps || [me.lat, me.lng], [s.lat, s.lon]);
   $('#c-meta').textContent = (gps ? '내 위치에서 ' : '보리 선장한테서 ') + fmtD(d) + (save.eaten[id] ? ' · 보리 먹방 ' + save.eaten[id] + '회' : '') + (save.visited[id] ? ' · 실제 정복 ' + new Date(save.visited[id]).toLocaleDateString('ko-KR') : '');
-  $('#c-done').textContent = save.visited[id] ? '↩ 정복 취소' : '🚩 실제로 다녀왔어요';
+  const ol = $('#c-top'); ol.textContent = '';
+  for (const n of (TOP10[id] || []).slice(0, 10)) {
+    const li = document.createElement('li'), sp = document.createElement('span'), a = document.createElement('a');
+    sp.textContent = n; a.className = 'nv'; a.textContent = 'N'; a.title = '네이버 지도에서 보기'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = 'https://map.naver.com/p/search/' + encodeURIComponent((TOP10_AREA[id] || '') + ' ' + n);
+    li.append(sp, a); ol.append(li);
+  }
   $('#c-naver').href = 'https://map.naver.com/p/search/' + encodeURIComponent(s.name.replace(/ · .*/, ''));
   $('#card').classList.add('on');
 }
 $('#card-x').onclick = () => $('#card').classList.remove('on');
-$('#c-go').onclick = () => { stopTour(); setFollow(true); enterShop(cardId); say('맛있는 냄새다~!!', 2); $('#card').classList.remove('on'); };
-$('#c-done').onclick = () => {
-  if (save.visited[cardId]) delete save.visited[cardId]; else conquer(cardId);
-  persist(); refresh(); openCard(cardId);
-};
 function conquer(id) {
   if (save.visited[id]) return;
   save.visited[id] = Date.now(); persist(); refresh();
