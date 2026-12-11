@@ -871,7 +871,7 @@ function enterView() {
   map.setMaxPitch(85);
   me.target = null; me.onArrive = null;
   const G = roadGraph();
-  if (G.segs.length) { const p = snapRoad(G, me.x, me.z, G.big); if (p.d > .5) runTo(p.x, p.z); }
+  if (G.segs.length) { const p = snapRoad(G, me.x, me.z, G.big); me.x = p.x; me.z = p.z; }   // start right on the nearest road
   say('길로만 다닐게! 가고 싶은 곳을 눌러줘', 2.5);
 }
 function exitView() {
