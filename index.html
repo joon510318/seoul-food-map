@@ -707,7 +707,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) star
 
 /* ================= 👁 View: walk behind the captain, on roads only ================= */
 let view = false;
-const VIEW_ZOOM = 20.4, VIEW_PITCH = 74, VIEW_PAD = .3, VIEW_K = .75, VIEW_SPEED = 14;
+const VIEW_ZOOM = 20.4, VIEW_PITCH = 74, VIEW_PAD = .3, VIEW_K = .75, VIEW_SPEED = 30;
 const MAP_K = 1.5;   // on the normal map the captain is a fixed ~11 m tall (about a big bus) at every zoom
 let camYaw = null;   // smoothed View camera direction
 const NO_WALK = new Set(['motorway', 'rail', 'transit', 'ferry', 'aerialway', 'busway']);
