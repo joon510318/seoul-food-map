@@ -707,7 +707,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) star
 
 /* ================= 👁 View: walk behind the captain, on roads only ================= */
 let view = false;
-const VIEW_ZOOM = 20.4, VIEW_PITCH = 74, VIEW_PAD = .3, VIEW_K = .5, VIEW_SPEED = 7;
+const VIEW_ZOOM = 20.4, VIEW_PITCH = 74, VIEW_PAD = .3, VIEW_K = .75, VIEW_SPEED = 7;
+const MAP_K = 1.5;   // on the normal map the captain is a fixed ~11 m tall (about a big bus) at every zoom
+let camYaw = null;   // smoothed View camera direction
 const NO_WALK = new Set(['motorway', 'rail', 'transit', 'ferry', 'aerialway', 'busway']);
 const VIEW_HANDLERS = ['dragPan', 'dragRotate', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'];
 function roadGraph() {
@@ -862,7 +864,7 @@ function walkTo(x, z) {
 }
 function enterView() {
   if (view) return;
-  stopTour(); view = true; follow = true;
+  stopTour(); view = true; follow = true; camYaw = null;
   $('#view-btn').classList.add('on'); $('#view-btn').textContent = '✕ View 끝';
   $('#list').classList.remove('show'); $('#card').classList.remove('on'); showRecPanel(false);
   VIEW_HANDLERS.forEach(h => map[h].disable());
@@ -918,7 +920,8 @@ function tick() {
   const dt = Math.min(.05, clock.getDelta()), t = clock.elapsedTime;
   // captain size: about 75 px tall on screen whatever the zoom
   const mpp = 40075016.686 * Math.cos(me.lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
-  heroK = view ? VIEW_K : Math.max(.25, 75 * mpp / 7.4);
+  heroK = view ? VIEW_K : MAP_K;
+  const heroPx = 7.4 * heroK / mpp;   // captain height on screen
   hero.scale.setScalar(heroK);
   const speed = me.speed * heroK;
 
@@ -1088,10 +1091,16 @@ function tick() {
   // speech bubble follows the captain (or the shop he is in)
   if (sayT > 0) { sayT -= dt; if (sayT <= 0) bubbleEl.textContent = ''; }
   bubble.ll = me.inside ? [me.inside.lon, me.inside.lat] : [me.lng, me.lat];
-  bubble.dy = me.inside ? -40 : -95;
+  bubble.dy = me.inside ? -40 : -Math.max(30, Math.min(420, heroPx + 22));
 
   // camera follows
-  if (view) map.jumpTo({ center: [me.lng, me.lat], bearing: 180 - (hero.rotation.y + lookOff) * 180 / Math.PI, pitch: VIEW_PITCH, zoom: VIEW_ZOOM, padding: { top: innerHeight * VIEW_PAD, bottom: 0, left: 0, right: 0 } });
+  if (view) {
+    const want = hero.rotation.y + lookOff;
+    if (camYaw === null) camYaw = want;
+    const dy = Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw));
+    camYaw += dy * (1 - Math.exp(-dt * 7));   // glide toward where we want to look
+  }
+  if (view) map.jumpTo({ center: [me.lng, me.lat], bearing: 180 - camYaw * 180 / Math.PI, pitch: VIEW_PITCH, zoom: VIEW_ZOOM, padding: { top: innerHeight * VIEW_PAD, bottom: 0, left: 0, right: 0 } });
   else if (follow && !map.isMoving()) map.jumpTo({ center: me.inside ? [me.inside.lon, me.inside.lat] : [me.lng, me.lat] });
   else if (follow && map.isEasing && !map.isEasing()) map.jumpTo({ center: [me.lng, me.lat] });
 
@@ -1099,7 +1108,7 @@ function tick() {
   const walking = view && !!me.target;
   for (const [id, side] of [['#stop-l', -1], ['#stop-r', 1]]) {
     const el = $(id); el.style.display = walking ? 'block' : 'none';
-    if (walking) { const p = map.project([me.lng, me.lat]); el.style.transform = `translate(${p.x + side * 95}px, ${p.y - 40}px) translate(-50%, -50%)`; }
+    if (walking) { const p = map.project([me.lng, me.lat]); el.style.transform = `translate(${p.x + side * Math.max(70, heroPx * .9)}px, ${p.y - heroPx * .5}px) translate(-50%, -50%)`; }
   }
 
   // labels
