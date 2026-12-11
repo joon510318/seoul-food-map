@@ -204,7 +204,7 @@
 </div>
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
 <div class="hud" id="help">
-  <b>조작</b> &nbsp;<b>WASD / 방향키</b> = 직접 뛰기<br>
+  <b>조작</b> &nbsp;
   가게 앞에서 <b>E</b> = 들어가기 · 드래그 = 돌리기 · 휠 = 확대
 </div>
 <div class="hud" id="card">
@@ -723,7 +723,7 @@ function tick() {
   // --- movement (x = metres east, z = metres south of City Hall) ---
   let mx = 0, mz = 0;
   if (me.mode === 'free') {
-    const k = keys;
+    const k = {}; // keyboard movement turned off
     const kx = (k['d'] || k['arrowright'] ? 1 : 0) - (k['a'] || k['arrowleft'] ? 1 : 0);
     const kf = (k['w'] || k['arrowup'] ? 1 : 0) - (k['s'] || k['arrowdown'] ? 1 : 0);
     if (kx || kf) {
