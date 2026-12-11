@@ -205,7 +205,7 @@
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
 <div class="hud" id="help">
   <b>조작</b> &nbsp;
-  가게 앞에서 <b>E</b> = 들어가기 · 드래그 = 돌리기 · 휠 = 확대
+  드래그 = 돌리기 · 휠 = 확대
 </div>
 <div class="hud" id="card">
   <button class="x" id="card-x">✕</button>
@@ -666,13 +666,11 @@ const keys = {};
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea')) return;
   const k = e.key.toLowerCase(); keys[k] = true;
-  if (k === 'e' && near && me.mode === 'free') { stopTour(); enterShop(near.id); }
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 map.keyboard.disable();
 let near = null;
-$('#prompt').onclick = () => { if (near) { stopTour(); enterShop(near.id); } };
 
 /* GPS */
 let watchId = null, firstFix = true, gpsMarker = null;
@@ -875,8 +873,7 @@ function tick() {
     let best = Math.max(40, 9 * heroK);
     for (const s of Object.values(shops)) { const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < best) { best = d; near = s; } }
   }
-  $('#prompt').classList.toggle('on', !!near);
-  if (near) $('#prompt').textContent = '🍖 ' + near.name + ' 들어가기 (E)';
+  $('#prompt').classList.remove('on');
 
   // speech bubble follows the captain (or the shop he is in)
   if (sayT > 0) { sayT -= dt; if (sayT <= 0) bubbleEl.textContent = ''; }
