@@ -199,7 +199,7 @@
 <div id="labels"></div>
 <div id="speed"></div>
 <div class="hud" id="top">
-  <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button></div></div>
+  <div class="tcol"><div class="title">쩝쩝산중</div><div class="tsub"><button class="btn" id="overview">🧭 전체</button><button class="btn" id="list-btn">📜 목록</button><button class="btn" id="view-btn">👁 View</button></div></div>
   <button class="btn red" id="rec-btn">🍽 뭐 먹었지? <b id="rec-cnt">0</b></button>
 </div>
 <div class="hud" id="list"><h3><span>🍖 맛집 (가까운 순)</span><button id="list-x" type="button" title="닫기">✕</button></h3><div id="rows"></div></div>
@@ -654,6 +654,7 @@ function conquer(id) {
 }
 let follow = true;
 function setFollow(on) {
+  if (view) { if (on) return; exitView(); }
   follow = on;
   if (on) map.easeTo({ center: [me.lng, me.lat], zoom: Math.max(map.getZoom(), 15.5), pitch: Math.max(map.getPitch(), 50), duration: 800 });
 }
@@ -686,8 +687,8 @@ function onPos(p) {
   else gpsMarker.setLngLat([lon, lat]);
   const far = distM(gps, [LAT0, LON0]);
   const [x, z] = toXZ([lon, lat]);
-  stopTour(); runTo(x, z);
-  if (firstFix) { setFollow(true); say(far > 30000 ? '서울 밖이네? 그래도 간다~!' : accuracy > 500 ? '여기쯤인가? (PC는 위치가 대충 나와)' : '네 위치로 간다~!!', 3); firstFix = false; }
+  if (!view) { stopTour(); runTo(x, z); }
+  if (firstFix && !view) { setFollow(true); say(far > 30000 ? '서울 밖이네? 그래도 간다~!' : accuracy > 500 ? '여기쯤인가? (PC는 위치가 대충 나와)' : '네 위치로 간다~!!', 3); firstFix = false; }
   const reach = Math.min(300, Math.max(150, accuracy));
   if (accuracy <= 300) for (const s of Object.values(shops)) if (distM(gps, [s.lat, s.lon]) <= reach) conquer(s.id);
   refresh();
@@ -697,6 +698,191 @@ function onPosErr(e) {
 }
 startGps();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) startGps(); });
+
+/* ================= 👁 View: walk behind the captain, on roads only ================= */
+let view = false;
+const VIEW_ZOOM = 20.4, VIEW_PITCH = 74, VIEW_PAD = .3, VIEW_K = .5, VIEW_SPEED = 7;
+const NO_WALK = new Set(['motorway', 'rail', 'transit', 'ferry', 'aerialway', 'busway']);
+const VIEW_HANDLERS = ['dragPan', 'dragRotate', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'];
+function roadGraph() {
+  const feats = map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' });
+  const nodes = [], adj = [], segs = [], seen = new Set(), ncell = new Map();
+  // one node per spot: points closer than 0.8 m are the same node
+  const node = (x, z) => {
+    const cx = Math.round(x), cz = Math.round(z);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const n of ncell.get((cx + i) + ',' + (cz + j)) || [])
+      if (Math.hypot(nodes[n][0] - x, nodes[n][1] - z) < .8) return n;
+    const n = nodes.length; nodes.push([x, z]); adj.push([]);
+    const k = cx + ',' + cz; (ncell.get(k) || ncell.set(k, []).get(k)).push(n);
+    return n;
+  };
+  // building footprints, to drop any stretch of road that runs through or under a building
+  const BC = 25, bcell = new Map();
+  for (const ft of map.querySourceFeatures('openmaptiles', { sourceLayer: 'building' })) {
+    const g = ft.geometry;
+    for (const poly of g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []) {
+      const ring = poly[0].map(c => toXZ(c));
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const P = { ring, x0, x1, z0, z1 };
+      for (let x = Math.floor(x0 / BC); x <= Math.floor(x1 / BC); x++) for (let z = Math.floor(z0 / BC); z <= Math.floor(z1 / BC); z++) {
+        const k = x + ',' + z; (bcell.get(k) || bcell.set(k, []).get(k)).push(P);
+      }
+    }
+  }
+  const inBuilding = (x, z) => (bcell.get(Math.floor(x / BC) + ',' + Math.floor(z / BC)) || []).some(P => {
+    if (x < P.x0 || x > P.x1 || z < P.z0 || z > P.z1) return false;
+    let c = false; const r = P.ring;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, zi] = r[i], [xj, zj] = r[j];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  });
+  const blocked = (p, q) => {
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    for (let t = 0; t <= d; t += 1.5) if (inBuilding(p[0] + (q[0] - p[0]) * t / d, p[1] + (q[1] - p[1]) * t / d)) return true;
+    return inBuilding(q[0], q[1]);
+  };
+  const raw = [];
+  for (const ft of feats) {
+    const c = (ft.properties || {}).class || '';
+    if (NO_WALK.has(c) || /construction/.test(c)) continue;
+    const g = ft.geometry;
+    const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+    for (const line of lines) {
+      let p = null;
+      for (const c2 of line) {
+        const q = toXZ(c2);
+        if (p && Math.hypot(q[0] - p[0], q[1] - p[1]) > .05 && !blocked(p, q)) raw.push({ p, q, a: node(p[0], p[1]), b: node(q[0], q[1]), cuts: [] });
+        p = q;
+      }
+    }
+  }
+  // tiles simplify roads, so crossings and T-junctions often have no shared point: find them
+  const CS = 25, scell = new Map();
+  raw.forEach((r, i) => {
+    const x0 = Math.floor(Math.min(r.p[0], r.q[0]) / CS), x1 = Math.floor(Math.max(r.p[0], r.q[0]) / CS);
+    const z0 = Math.floor(Math.min(r.p[1], r.q[1]) / CS), z1 = Math.floor(Math.max(r.p[1], r.q[1]) / CS);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = x + ',' + z; (scell.get(k) || scell.set(k, []).get(k)).push(i); }
+  });
+  const tried = new Set();
+  for (const list of scell.values()) for (let m = 0; m < list.length; m++) for (let n = m + 1; n < list.length; n++) {
+    const i = list[m], j = list[n], key = i < j ? i * 1e6 + j : j * 1e6 + i;
+    if (tried.has(key)) continue; tried.add(key);
+    const A = raw[i], B = raw[j];
+    if (A.a === B.a || A.a === B.b || A.b === B.a || A.b === B.b) continue;
+    const rx = A.q[0] - A.p[0], rz = A.q[1] - A.p[1], sx = B.q[0] - B.p[0], sz = B.q[1] - B.p[1];
+    const den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) continue;
+    const qx = B.p[0] - A.p[0], qz = B.p[1] - A.p[1];
+    const t = (qx * sz - qz * sx) / den, u = (qx * rz - qz * rx) / den;
+    const ea = 1.5 / Math.hypot(rx, rz), eb = 1.5 / Math.hypot(sx, sz);   // let ends that stop just short still meet
+    if (t < -ea || t > 1 + ea || u < -eb || u > 1 + eb) continue;
+    const id = node(A.p[0] + rx * Math.max(0, Math.min(1, t)), A.p[1] + rz * Math.max(0, Math.min(1, t)));
+    A.cuts.push([Math.max(0, Math.min(1, t)), id]); B.cuts.push([Math.max(0, Math.min(1, u)), id]);
+  }
+  const link = (a, b) => {
+    if (a === b) return;
+    const k = a < b ? a + '_' + b : b + '_' + a;
+    if (seen.has(k)) return; seen.add(k);
+    const d = Math.hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1]);
+    adj[a].push([b, d]); adj[b].push([a, d]); segs.push([a, b]);
+  };
+  for (const r of raw) {
+    const ids = [[0, r.a], ...r.cuts.sort((x, y) => x[0] - y[0]), [1, r.b]].map(c => c[1]);
+    for (let k = 1; k < ids.length; k++) link(ids[k - 1], ids[k]);
+  }
+  // connected pieces, so a walk never targets a scrap of road that cannot be reached
+  const comp = new Int32Array(nodes.length).fill(-1), size = [];
+  for (let i = 0; i < nodes.length; i++) {
+    if (comp[i] >= 0) continue;
+    const id = size.length, st = [i]; let c = 0; comp[i] = id;
+    while (st.length) { const u = st.pop(); c++; for (const [w] of adj[u]) if (comp[w] < 0) { comp[w] = id; st.push(w); } }
+    size.push(c);
+  }
+  return { nodes, adj, segs, comp, size, big: size.indexOf(Math.max(...size, 0)) };
+}
+function snapRoad(G, x, z, only = -1) {
+  let best = null;
+  for (const [a, b] of G.segs) {
+    if (only >= 0 && G.comp[a] !== only) continue;
+    const [ax, az] = G.nodes[a], [bx, bz] = G.nodes[b], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+    const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
+    const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - x, pz - z);
+    if (!best || d < best.d) best = { a, b, x: px, z: pz, d };
+  }
+  return best;
+}
+function roadPath(G, from, to) {
+  const n = G.nodes.length, S = n, T = n + 1, pos = i => i === S ? [from.x, from.z] : i === T ? [to.x, to.z] : G.nodes[i];
+  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const extra = new Map(), add = (i, j) => { const d = dist(pos(i), pos(j)); (extra.get(i) || extra.set(i, []).get(i)).push([j, d]); };
+  add(S, from.a); add(S, from.b); add(to.a, T); add(to.b, T);
+  if ((from.a === to.a && from.b === to.b) || (from.a === to.b && from.b === to.a)) add(S, T);
+  const g = new Map([[S, 0]]), prev = new Map(), done = new Set();
+  const heap = [[dist(pos(S), pos(T)), S]];
+  const push = it => { heap.push(it); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  while (heap.length) {
+    const [, u] = pop();
+    if (done.has(u)) continue; done.add(u);
+    if (u === T) break;
+    const nb = (u < n ? G.adj[u] : []).concat(extra.get(u) || []);
+    for (const [v, w] of nb) {
+      const nd = g.get(u) + w;
+      if (nd < (g.has(v) ? g.get(v) : Infinity)) { g.set(v, nd); prev.set(v, u); push([nd + dist(pos(v), pos(T)), v]); }
+    }
+  }
+  if (!prev.has(T)) return null;
+  const out = []; for (let v = T; v !== undefined; v = prev.get(v)) out.push(pos(v));
+  return out.reverse().slice(1);
+}
+function walkPath(pts) {
+  me.target = null; me.onArrive = null;
+  const step = () => { const p = pts.shift(); if (p) runTo(p[0], p[1], step); };
+  step();
+}
+function walkTo(x, z) {
+  if (me.mode !== 'free') return;
+  const G = roadGraph();
+  if (!G.segs.length) return say('길 정보를 아직 못 불러왔어...', 2);
+  let from = snapRoad(G, me.x, me.z);
+  if (G.size[G.comp[from.a]] < 50) from = snapRoad(G, me.x, me.z, G.big);
+  const to = snapRoad(G, x, z, G.comp[from.a]);
+  if (to.d > 60) return say('거긴 길이 없어!', 2);
+  const path = roadPath(G, from, to);
+  if (!path) return say('거기로 가는 길을 못 찾았어...', 2);
+  walkPath(from.d > .5 ? [[from.x, from.z], ...path] : path);
+}
+function enterView() {
+  if (view) return;
+  stopTour(); view = true; follow = true;
+  $('#view-btn').classList.add('on'); $('#view-btn').textContent = '✕ View 끝';
+  $('#list').classList.remove('show'); $('#card').classList.remove('on'); showRecPanel(false);
+  VIEW_HANDLERS.forEach(h => map[h].disable());
+  map.setMaxPitch(85);
+  me.target = null; me.onArrive = null;
+  const G = roadGraph();
+  if (G.segs.length) { const p = snapRoad(G, me.x, me.z, G.big); if (p.d > .5) runTo(p.x, p.z); }
+  say('길로만 다닐게! 가고 싶은 곳을 눌러줘', 2.5);
+}
+function exitView() {
+  if (!view) return;
+  view = false; me.target = null; me.onArrive = null;
+  $('#view-btn').classList.remove('on'); $('#view-btn').textContent = '👁 View';
+  VIEW_HANDLERS.forEach(h => map[h].enable());
+  map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+  map.setMaxPitch(75);
+  map.easeTo({ center: [me.lng, me.lat], zoom: 16.2, pitch: 58, duration: 900 });
+  if (gps) { const [x, z] = toXZ([gps[1], gps[0]]); runTo(x, z); }
+}
+$('#view-btn').onclick = () => view ? exitView() : enterView();
+map.on('click', e => { if (view) { const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]); walkTo(x, z); } });
+// swipe sideways to look around while standing still
+let lookX = null;
+map.getCanvasContainer().addEventListener('pointerdown', e => { if (view) lookX = e.clientX; });
+addEventListener('pointermove', e => { if (view && lookX !== null) { if (!me.moving) me.heading -= (e.clientX - lookX) * .006; lookX = e.clientX; } });
+addEventListener('pointerup', () => { lookX = null; });
 
 /* is the captain on the water? (boat on the Han river) */
 let onWater = false, waterLayers = [];
@@ -714,7 +900,7 @@ function tick() {
   const dt = Math.min(.05, clock.getDelta()), t = clock.elapsedTime;
   // captain size: about 75 px tall on screen whatever the zoom
   const mpp = 40075016.686 * Math.cos(me.lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
-  heroK = Math.max(.25, 75 * mpp / 7.4);
+  heroK = view ? VIEW_K : Math.max(.25, 75 * mpp / 7.4);
   hero.scale.setScalar(heroK);
   const speed = me.speed * heroK;
 
@@ -734,8 +920,8 @@ function tick() {
       if (!follow) setFollow(true);
     } else if (me.target) {
       const dx = me.target.x - me.x, dz = me.target.z - me.z, d = Math.hypot(dx, dz);
-      const sp = Math.max(speed, me.target.d0 / 2.5);   // long trips go faster (about 2.5 s at most)
-      me.dash = Math.min(2, Math.max(1, d / (45 * heroK)));
+      const sp = view ? VIEW_SPEED : Math.max(speed, me.target.d0 / 2.5);   // long trips go faster (about 2.5 s at most)
+      me.dash = view ? 1 : Math.min(2, Math.max(1, d / (45 * heroK)));
       if (d <= sp * dt) { me.x = me.target.x; me.z = me.target.z; me.target = null; const cb = me.onArrive; me.onArrive = null; if (cb) cb(); }
       else { mx = dx / d; mz = dz / d; me.x += mx * sp * dt; me.z += mz * sp * dt; }
     }
@@ -881,14 +1067,15 @@ function tick() {
   bubble.dy = me.inside ? -40 : -95;
 
   // camera follows
-  if (follow && !map.isMoving()) map.jumpTo({ center: me.inside ? [me.inside.lon, me.inside.lat] : [me.lng, me.lat] });
+  if (view) map.jumpTo({ center: [me.lng, me.lat], bearing: 180 - hero.rotation.y * 180 / Math.PI, pitch: VIEW_PITCH, zoom: VIEW_ZOOM, padding: { top: innerHeight * VIEW_PAD, bottom: 0, left: 0, right: 0 } });
+  else if (follow && !map.isMoving()) map.jumpTo({ center: me.inside ? [me.inside.lon, me.inside.lat] : [me.lng, me.lat] });
   else if (follow && map.isEasing && !map.isEasing()) map.jumpTo({ center: [me.lng, me.lat] });
 
   // labels
   const w = innerWidth, h = innerHeight, z = map.getZoom();
   for (const L of labels) {
     const p = map.project(L.ll);
-    const vis = p.x > -80 && p.x < w + 80 && p.y > -80 && p.y < h + 80 && !(L.bubble && !bubbleEl.textContent);
+    const vis = p.x > -80 && p.x < w + 80 && p.y > -80 && p.y < h + 80 && !(L.bubble && !bubbleEl.textContent) && !(view && L.spot && distM([me.lat, me.lng], [L.ll[1], L.ll[0]]) > 700);
     L.el.style.display = vis ? '' : 'none';
     if (!vis) continue;
     L.el.style.transform = `translate(${p.x + L.dx}px, ${p.y + L.dy}px) translate(-50%, -100%)`;
@@ -1220,7 +1407,7 @@ loadRecs().then(syncNow);
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 25000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
 
-window.__voyage = { recs: () => recs, openForm, goRec, setDraftLoc,  map, shops, me, enterShop, startTour, runTo, setFollow, hero, say, toXZ, toLngLat };
+window.__voyage = { roadGraph, snapRoad, roadPath, walkTo, recs: () => recs, openForm, goRec, setDraftLoc,  map, shops, me, enterShop, startTour, runTo, setFollow, hero, say, toXZ, toLngLat };
 </script>
 </body>
 </html>
