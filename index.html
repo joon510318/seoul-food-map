@@ -214,9 +214,6 @@
   <div class="meta" id="c-meta"></div>
   <div class="top10-h">👍 이 동네 추천 맛집 TOP 10</div>
   <ol class="top10" id="c-top"></ol>
-  <div class="acts">
-    <a class="btn white" id="c-naver" target="_blank" rel="noopener">🗺 네이버 지도</a>
-  </div>
 </div>
 <div class="hud" id="rec">
   <h3><span>🍽 뭐 먹었지?</span><button class="x" id="rec-x" title="닫기">✕</button></h3>
@@ -647,7 +644,6 @@ function openCard(id) {
     a.href = 'https://map.naver.com/p/search/' + encodeURIComponent((TOP10_AREA[id] || '') + ' ' + n);
     li.append(sp, a); ol.append(li);
   }
-  $('#c-naver').href = 'https://map.naver.com/p/search/' + encodeURIComponent(s.name.replace(/ · .*/, ''));
   $('#card').classList.add('on');
 }
 $('#card-x').onclick = () => $('#card').classList.remove('on');
@@ -670,7 +666,6 @@ map.on('click', e => {
   stopTour();
   const [x, z] = toXZ([e.lngLat.lng, e.lngLat.lat]);
   runTo(x, z);
-  if (!follow) setFollow(true);
   if (Math.random() < .3) say(['가자~!', '모험이다!!', '이쪽이다!'][Math.floor(Math.random() * 3)], 1.5);
 });
 /* keyboard */
