@@ -1094,19 +1094,26 @@ function tick() {
 }
 
 /* close-up detail: asphalt, sidewalks, lane paint and windowed walls (zoom 16.5+) */
-function windowPattern(wall, glass, frame) {
-  const W = 32, H = 32, c = document.createElement('canvas'); c.width = W; c.height = H;
+const WIN_FROM = 18, WIN_ZOOMS = [18, 19, 20, 21], WIN_M = 6;   // windows from zoom 18, one per 6 m
+function windowPattern(wall, glass, frame, S = 32) {
+  const W = S, H = S, k = S / 32, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = wall; g.fillRect(0, 0, W, H);
-  g.fillStyle = frame; g.fillRect(6, 7, 20, 17);
-  g.fillStyle = glass; g.fillRect(8, 9, 16, 13);
-  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(9, 10, 5, 11);
-  g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 28, W, 4);
+  g.fillStyle = frame; g.fillRect(6 * k, 7 * k, 20 * k, 17 * k);
+  g.fillStyle = glass; g.fillRect(8 * k, 9 * k, 16 * k, 13 * k);
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(9 * k, 10 * k, 5 * k, 11 * k);
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 28 * k, W, 4 * k);
   return { width: W, height: H, data: new Uint8Array(g.getImageData(0, 0, W, H).data.buffer) };
 }
 function addDetail() {
   const pats = { 'win-a': ['#f3e3c9', '#7fa7c6', '#fff8ec'], 'win-b': ['#e9cdb4', '#6f93b5', '#fbefe2'], 'win-c': ['#d9d3cf', '#5f86a8', '#f2f2f2'], 'win-d': ['#cfc3e6', '#6a86b8', '#f4f0fb'] };
-  for (const [id, cl] of Object.entries(pats)) if (!map.hasImage(id)) map.addImage(id, windowPattern(...cl));
+  // windows keep one real size (one per WIN_M metres) instead of multiplying as you zoom in:
+  // a pattern pixel is one screen pixel at each whole zoom, so each zoom level gets its own image size
+  const pxPerM0 = z => 2 ** z * 512 / (40075016.686 * Math.cos(LAT0 * Math.PI / 180));
+  for (const z of WIN_ZOOMS) for (const [id, cl] of Object.entries(pats)) {
+    const name = id + '-' + z;
+    if (!map.hasImage(name)) map.addImage(name, windowPattern(...cl, Math.round(WIN_M * pxPerM0(z))));
+  }
   const layers = map.getStyle().layers;
   const firstSymbol = (layers.find(L => L.type === 'symbol') || {}).id;
   const bld = layers.find(L => L.type === 'fill-extrusion');
@@ -1136,18 +1143,21 @@ function addDetail() {
     paint: { 'line-color': '#f4f4f4', 'line-width': W(.15), 'line-dasharray': [20, 30] } });
   add({ id: 'd-edge', type: 'line', filter: ['all', notTunnel, big], paint: { 'line-color': '#f4f4f4', 'line-width': W(.15), 'line-gap-width': mw(['-', roadW, 1.2]) } });
   if (bld && !map.getLayer('d-buildings')) {
-    map.setLayerZoomRange(bld.id, 13.5, 16.5);
+    map.setLayerZoomRange(bld.id, 13.5, WIN_FROM);
     const h = ['coalesce', ['get', 'render_height'], 10];
-    map.addLayer({ id: 'd-buildings', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: 16.5,
+    map.addLayer({ id: 'd-buildings', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: WIN_FROM,
       filter: bld.filter || ['all'],
       paint: {
-        'fill-extrusion-pattern': ['step', h, 'win-a', 12, 'win-b', 30, 'win-c', 80, 'win-d'],
+        'fill-extrusion-pattern': ['step', ['zoom'], ...WIN_ZOOMS.flatMap((z, i) => {
+          const p = ['step', h, 'win-a-' + z, 12, 'win-b-' + z, 30, 'win-c-' + z, 80, 'win-d-' + z];
+          return i ? [z, p] : [p];
+        })],
         'fill-extrusion-height': h,
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': 1,
       } }, firstSymbol);
     // plain roofs on top, so windows show only on the walls
-    map.addLayer({ id: 'd-roofs', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: 16.5,
+    map.addLayer({ id: 'd-roofs', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: WIN_FROM,
       filter: bld.filter || ['all'],
       paint: {
         'fill-extrusion-color': ['step', h, '#e7d2b2', 12, '#d9b99c', 30, '#c4bcb6', 80, '#b6a8d4'],
