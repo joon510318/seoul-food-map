@@ -973,8 +973,8 @@ map.on('click', e => {
   if (view) return walkTo(x, z);
   goSpot(e.lngLat.lng, e.lngLat.lat, x, z);
 });
-/* tap anywhere: the captain goes there and nearby picks (TOP10 + my records, 30 m) pop up */
-const NEAR_M = 30;
+/* tap anywhere: the captain goes there and nearby picks (TOP10 + my records, 200 m) pop up */
+const NEAR_M = 200;
 let nearPins = [];
 function circle(lng, lat, m) {
   const pts = [], k = 360 / (2 * Math.PI * 6371000);
@@ -996,13 +996,20 @@ function goSpot(lng, lat, x, z) {
   const d = Math.hypot(x - me.x, z - me.z);
   if (d > 800) { me.x = x; me.z = z; for (let i = 0; i < 6; i++) dust(x, 0, z); }   // far away: hop straight there
   else runTo(x, z);
-  map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 17.5), duration: 700 });
+  // zoom so the whole circle fits the screen
+  const mpp = NEAR_M * 2 / (Math.min(innerWidth, innerHeight) * .9), zoom = Math.log2(40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * mpp));
+  map.easeTo({ center: [lng, lat], zoom, duration: 700 });
   clearNear(); setRing(circle(lng, lat, NEAR_M));
   const here = [lat, lng];
   let n = 0; const placed = [];
   for (const [id, list] of Object.entries(TOP_GEO)) for (const [name, plat, plon] of list) {
     if (distM(here, [plat, plon]) > NEAR_M) continue;
-    const stack = placed.filter(p => distM(p, [plat, plon]) < 15).length; placed.push([plat, plon]);   // pins close together stack upward
+    // labels that would cover each other on screen stack upward
+    const [px, pz] = toXZ([plon, plat]), b = map.getBearing() * Math.PI / 180, tilt = Math.cos(map.getPitch() * Math.PI / 180);
+    const X = (px * Math.cos(b) + pz * Math.sin(b)) / mpp, Y0 = (pz * Math.cos(b) - px * Math.sin(b)) / mpp * tilt, w = name.length * 13 + 56;
+    let stack = 0;
+    while (placed.some(p => Math.abs(p.X - X) < (p.w + w) / 2 && Math.abs(p.Y - (Y0 - stack * 32)) < 30)) stack++;
+    placed.push({ X, Y: Y0 - stack * 32, w });
     const el = document.createElement('div'); el.className = 'near-pin';
     const sp = document.createElement('span'); sp.textContent = '⭐ ' + name;
     const a = document.createElement('a'); a.textContent = 'N'; a.title = '네이버 지도에서 보기'; a.target = '_blank'; a.rel = 'noopener';
@@ -1016,7 +1023,7 @@ function goSpot(lng, lat, x, z) {
     const pin = recPins[r.id] && recPins[r.id].getElement();
     if (pin) { pin.classList.remove('hl'); void pin.offsetWidth; pin.classList.add('hl'); }
   }
-  say(n ? '여기 30m 안에 맛집 ' + n + '곳!' : '여긴 30m 안에 맛집이 없네...', 2.5);
+  say(n ? '여기 ' + NEAR_M + 'm 안에 맛집 ' + n + '곳!' : '여긴 ' + NEAR_M + 'm 안에 맛집이 없네...', 2.5);
 }
 function goHere() {
   if (view) exitView();
