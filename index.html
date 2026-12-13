@@ -385,10 +385,10 @@ const MU = originMC.meterInMercatorCoordinateUnits();
 const toXZ = ll => { const m = maplibregl.MercatorCoordinate.fromLngLat(ll, 0); return [(m.x - originMC.x) / MU, (m.y - originMC.y) / MU]; };
 const toLngLat = (x, z) => new maplibregl.MercatorCoordinate(originMC.x + x * MU, originMC.y + z * MU, 0).toLngLat();
 
-/* ================= Captain Bori (original character, anime-style cel shading) ================= */
+/* ================= Captain Bori the cat (original character, anime-style cel shading) ================= */
 const C = {
-  skin: '#f8d3b0', blush: '#ff8f8f', hair: '#e2722b', hairDk: '#a84a16', band: '#ffb020', dot: '#fff6e0',
-  coat: '#17857f', coatDk: '#0f625e', trim: '#f2c14e', shirt: '#fff4dc', stripe: '#2b4a7a', pants: '#2c3b63',
+  fur: '#f2a24b', furDk: '#cf7426', cream: '#fff1dc', inner: '#f7a9a0', nose: '#e2776f', blush: '#ff8f8f', band: '#ffb020', dot: '#fff6e0',
+  coat: '#ffffff', coatDk: '#e9edf2', trim: '#f2c14e', shirt: '#fff4dc', stripe: '#2b4a7a', pants: '#f7f8fa',
   boot: '#6b3f22', sole: '#3a2414', belt: '#4a2c17', wood: '#c98a3c', iris: '#d9831a', ink: '#2a1a12'
 };
 // two-tone anime shading + a thin warm rim light on the edges
@@ -429,13 +429,12 @@ hips.add(flat(new THREE.BoxGeometry(.24, .16, .04), C.belt, 0, .45, 1.07));
 const legs = [];
 for (const s of [-1, 1]) {
   const thigh = joint(s * .45, -.2, 0); hips.add(thigh);
-  thigh.add(ch(cap(.36, .5), C.pants, 0, -.4, 0));
+  thigh.add(ch(cap(.38, .5), C.pants, 0, -.4, 0));
+  const roll = ch(new THREE.TorusGeometry(.36, .1, 8, 18), '#dfe4ea', 0, -.82, 0, .04); roll.rotation.x = Math.PI / 2; thigh.add(roll);
   const knee = joint(0, -1.0, 0); thigh.add(knee);
-  knee.add(ch(cap(.31, .35), C.pants, 0, -.22, 0));
-  const roll = ch(new THREE.TorusGeometry(.33, .1, 8, 18), '#3d5089', 0, -.5, 0, .04); roll.rotation.x = Math.PI / 2; knee.add(roll);
-  const boot = ch(new THREE.SphereGeometry(.42, 18, 14), C.boot, 0, -.82, .14); boot.scale.set(1, .7, 1.4); knee.add(boot);
-  const cuffB = ch(new THREE.TorusGeometry(.32, .09, 8, 18), '#8a5530', 0, -.64, 0, .04); cuffB.rotation.x = Math.PI / 2; knee.add(cuffB);
-  const sole = ch(new THREE.BoxGeometry(.66, .1, 1.1), C.sole, 0, -1.11, .14, .04); knee.add(sole);
+  knee.add(ch(cap(.28, .4), C.fur, 0, -.3, 0));
+  const paw = ch(new THREE.SphereGeometry(.42, 20, 14), C.cream, 0, -.9, .16); paw.scale.set(1.02, .62, 1.35); knee.add(paw);
+  for (const tx of [-.14, .14]) { const toe = flat(new THREE.BoxGeometry(.03, .14, .03), C.furDk, tx, -.88, .72); knee.add(toe); }
   legs.push({ thigh, knee });
 }
 
@@ -457,7 +456,7 @@ for (const s of [-1, 1]) {
   for (const y of [1.15, .65, .15]) torso.add(ch(new THREE.SphereGeometry(.08, 10, 8), C.trim, Math.sin(a * 1.12) * (r + .04 - y * .04), y, Math.cos(a * 1.12) * (r + .04 - y * .04), .1));
 }
 const collar = ch(new THREE.TorusGeometry(.78, .2, 10, 28), C.coatDk, 0, 1.55, -.05, .04); collar.rotation.x = Math.PI / 2 + .25; torso.add(collar);
-torso.add(ch(new THREE.CylinderGeometry(.28, .3, .35, 14), C.skin, 0, 1.68, 0, .05));
+torso.add(ch(new THREE.CylinderGeometry(.34, .36, .35, 14), C.fur, 0, 1.68, 0, .05));
 const coatTails = [];
 for (const s of [-1, 1]) {
   const tail = joint(s * .4, -.45, -.98); torso.add(tail);
@@ -477,66 +476,82 @@ for (const s of [-1, 1]) {
   shoulder.add(ch(cap(.25, .5), C.coat, 0, -.42, 0));
   const elbow = joint(0, -.85, 0); shoulder.add(elbow);
   const cuff = ch(new THREE.TorusGeometry(.25, .09, 8, 18), C.trim, 0, -.08, 0, .05); cuff.rotation.x = Math.PI / 2; elbow.add(cuff);
-  elbow.add(ch(cap(.19, .42), C.skin, 0, -.4, 0));
-  elbow.add(ch(new THREE.SphereGeometry(.28, 14, 10), C.skin, 0, -.8, 0));
-  elbow.add(ch(new THREE.SphereGeometry(.11, 8, 6), C.skin, s * -.2, -.7, .14, .08));
+  elbow.add(ch(cap(.21, .42), C.fur, 0, -.4, 0));
+  elbow.add(ch(new THREE.SphereGeometry(.3, 16, 12), C.cream, 0, -.8, 0));
   arms.push({ shoulder, elbow, s });
 }
 
-// head: big round anime head, curly ginger hair, polka-dot bandana
-const head = joint(0, 6.05, 0); body.add(head);
-const skull = ch(new THREE.SphereGeometry(1.25, 36, 26), C.skin, 0, 0, 0, .035); skull.scale.set(1, .96, .95); head.add(skull);
-for (const s of [-1, 1]) head.add(ch(new THREE.SphereGeometry(.25, 12, 10), C.skin, s * 1.2, -.08, 0, .05));
-head.add(ch(new THREE.SphereGeometry(1.3, 30, 18, 0, Math.PI * 2, 0, Math.PI * .62), C.hair, 0, .05, -.14, .03));
-for (let i = 0; i < 15; i++) { // curls around the sides and back
-  const a = Math.PI * .58 + (Math.PI * .84) * i / 14, row = i % 2;
-  head.add(ch(new THREE.SphereGeometry(.3 - row * .05, 14, 10), row ? C.hairDk : C.hair, Math.sin(a) * 1.08, -.05 + row * .3, Math.cos(a) * 1.08 - .1, .04));
+// cat tail: a chain of short pieces that sways
+const tailJ = [];
+{
+  let p = joint(0, 2.75, -.95); body.add(p);
+  for (let i = 0; i < 9; i++) {
+    const r = .23 - i * .008, j = i ? joint(0, .46, 0) : p; if (i) p.add(j);
+    j.add(ch(cap(r, .34), i > 6 ? C.cream : i % 2 ? C.furDk : C.fur, 0, .23, 0, .07));
+    tailJ.push(j); p = j;
+  }
 }
 
-// face: natural proportions, no bumps (soft fringe, simple eyes, small nose shadow)
-const fringe = ch(new THREE.SphereGeometry(1.29, 30, 10, -Math.PI * .32, Math.PI * .64, Math.PI * .28, Math.PI * .12), C.hair, 0, .02, -.02, .02);
-head.add(fringe);
-const jaw = new THREE.Mesh(new THREE.SphereGeometry(.85, 24, 16), TC(C.skin)); jaw.position.set(0, -.52, .22); jaw.scale.set(.82, .6, .85); head.add(jaw);
+// head: wide round cat head with tabby stripes
+const head = joint(0, 6.0, 0); body.add(head);
+const R = [1.48, 1.2, 1.22];   // head half-width, half-height, half-depth
+const skull = ch(new THREE.SphereGeometry(1, 40, 28), C.fur, 0, 0, 0, .035); skull.scale.set(...R); head.add(skull);
+// a patch lying on the head surface, centred at (yaw, pitch)
+const patch = (color, yaw, pitch, w, h, lift = .012) => {
+  const g = new THREE.SphereGeometry(1 + lift, 14, 10, Math.PI / 2 - w / 2, w, Math.PI / 2 - h / 2, h);   // faces +z
+  const m = new THREE.Mesh(g, TC(color)), q = new THREE.Group();
+  q.rotation.order = 'YXZ'; q.rotation.set(-pitch, yaw, 0); q.add(m);
+  const sc = new THREE.Group(); sc.scale.set(...R); sc.add(q); head.add(sc); return q;
+};
+for (const [x, len] of [[0, .62], [-.26, .46], [.26, .46]]) patch(C.furDk, x, 1.0, .12, len);            // forehead stripes
+for (const [x, len] of [[0, .9], [-.3, .7], [.3, .7]]) patch(C.furDk, Math.PI + x, .62, .13, len);       // back of the head
+for (const s of [-1, 1]) for (const p of [.02, -.26]) patch(C.furDk, s * 1.62, p, .5, .09);              // cheek stripes
+const muzzle = ch(new THREE.SphereGeometry(.62, 28, 18), C.cream, 0, -.42, .84, 0); muzzle.scale.set(1.12, .68, .72); head.add(muzzle);
 
-// eyes
+// eyes: big green cat eyes with upright pupils
 const eyes = [];
 for (const s of [-1, 1]) {
-  const eye = joint(s * .4, .0, 1.1); eye.rotation.y = s * .22; head.add(eye);
-  const white = ch(new THREE.SphereGeometry(.22, 20, 14), '#ffffff', 0, 0, 0, .05); white.scale.set(1, .92, .3); eye.add(white);
-  const iris = flat(new THREE.SphereGeometry(.15, 18, 12), '#5b3a22', 0, -.01, .05); iris.scale.set(.95, 1, .3); eye.add(iris);
-  const pupil = flat(new THREE.SphereGeometry(.075, 12, 8), '#140b06', 0, -.01, .08); pupil.scale.set(1, 1, .3); eye.add(pupil);
-  const hl1 = flat(new THREE.SphereGeometry(.04, 10, 6), '#ffffff', .05, .05, .1); eye.add(hl1);
-  const hl2 = new THREE.Group(); eye.add(hl2);
-  const lid = flat(new THREE.TorusGeometry(.21, .028, 5, 20, Math.PI * .85), C.ink, 0, -.03, .05); lid.rotation.z = Math.PI * .075; eye.add(lid);
-    const brow = flat(new THREE.BoxGeometry(.3, .045, .03), '#7a3d14', s * .4, .3, 1.14); brow.rotation.z = s * -.08; head.add(brow);
-  const happy = flat(new THREE.TorusGeometry(.15, .035, 6, 16, Math.PI), C.ink, s * .4, -.02, 1.16); happy.rotation.y = s * .22; happy.visible = false; head.add(happy);
-  const blush = new THREE.Mesh(new THREE.CircleGeometry(.17, 18), new THREE.MeshBasicMaterial({ color: C.blush, transparent: true, opacity: .22, depthWrite: false }));
-  blush.position.set(s * .7, -.3, .96); blush.rotation.y = s * .62; head.add(blush);
-  const cheek = new THREE.Object3D(); // kept for the animation code; no visible bump
-  eyes.push({ eye, hl1, hl2, happy, brow, cheek });
+  const eye = joint(s * .56, .1, 1.1); eye.rotation.y = s * .4; head.add(eye);
+  const white = ch(new THREE.SphereGeometry(.29, 22, 16), '#b9dc5a', 0, 0, 0, .09); white.scale.set(1, 1.05, .3); eye.add(white);
+  const pupil = flat(new THREE.SphereGeometry(.2, 16, 12), '#140b06', 0, 0, .05); pupil.scale.set(.62, 1.12, .3); eye.add(pupil);
+  const hl1 = flat(new THREE.SphereGeometry(.065, 10, 8), '#ffffff', .07, .1, .12); eye.add(hl1);
+  const hl2 = flat(new THREE.SphereGeometry(.03, 8, 6), '#ffffff', -.05, -.1, .12); eye.add(hl2);
+  const brow = new THREE.Object3D(); brow.position.y = .3; head.add(brow);      // moved by the animation code; a cat has no brows
+  const happy = flat(new THREE.TorusGeometry(.2, .04, 6, 18, Math.PI), C.ink, s * .58, .04, 1.2); happy.rotation.y = s * .4; happy.visible = false; head.add(happy);
+  const blush = new THREE.Mesh(new THREE.CircleGeometry(.19, 18), new THREE.MeshBasicMaterial({ color: C.blush, transparent: true, opacity: .35, depthWrite: false }));
+  blush.position.set(s * .98, -.28, .93); blush.rotation.y = s * .75; head.add(blush);
+  for (const [y, tilt] of [[-.3, .1], [-.44, -.08]]) {   // whiskers
+    const w = flat(new THREE.CylinderGeometry(.014, .022, .95, 5), '#fffaf0', s * 1.12, y, .98); w.rotation.set(0, s * .35, Math.PI / 2 + s * tilt); head.add(w);
+  }
+  eyes.push({ eye, hl1, hl2, happy, brow, cheek: new THREE.Object3D() });
 }
-const noseSh = flat(new THREE.CircleGeometry(.06, 10, 0, Math.PI), '#d9a07a', .03, -.2, 1.205); noseSh.rotation.z = -Math.PI / 2; head.add(noseSh);
-// mouth: a small smile, and an open mouth for laughing / chomping
-const mouth = joint(0, -.47, 1.12); head.add(mouth);
-const smile = flat(new THREE.TorusGeometry(.15, .03, 6, 18, Math.PI * .8), '#6a2a1c'); smile.rotation.z = Math.PI + Math.PI * .1; mouth.add(smile);
-const openM = joint(0, -.04, 0); openM.visible = false; mouth.add(openM);
-const mo = flat(new THREE.SphereGeometry(.16, 18, 12), '#5a1a14'); mo.scale.set(1.1, .65, .25); openM.add(mo);
-const tongue = flat(new THREE.SphereGeometry(.1, 12, 8), '#e86f6f', 0, -.05, .03); tongue.scale.set(1, .45, .25); openM.add(tongue);
-openM.add(flat(new THREE.BoxGeometry(.24, .045, .04), '#ffffff', 0, .075, .04));
+const nose = flat(new THREE.SphereGeometry(.11, 14, 10), C.nose, 0, -.24, 1.27); nose.scale.set(1.2, .75, .5); head.add(nose);
+// mouth: a cat "w" smile, and an open mouth for laughing / chomping
+const mouth = joint(0, -.42, 1.29); head.add(mouth);
+const smile = new THREE.Group(); mouth.add(smile);
+for (const s of [-1, 1]) { const c = flat(new THREE.TorusGeometry(.11, .024, 6, 16, Math.PI), '#6a2a1c', s * .11, .02, 0); c.rotation.z = Math.PI; smile.add(c); }
+const openM = joint(0, -.06, 0); openM.visible = false; mouth.add(openM);
+const mo = flat(new THREE.SphereGeometry(.17, 18, 12), '#5a1a14'); mo.scale.set(1.05, .75, .3); openM.add(mo);
+const tongue = flat(new THREE.SphereGeometry(.1, 12, 8), '#e86f6f', 0, -.05, .03); tongue.scale.set(1, .5, .3); openM.add(tongue);
+for (const s of [-1, 1]) { const fang = flat(new THREE.ConeGeometry(.03, .09, 6), '#ffffff', s * .09, .06, .05); fang.rotation.x = Math.PI; openM.add(fang); }
 
-// bandana (the "hat" joint sways with the run)
-const hat = joint(0, .02, -.02); head.add(hat);
-hat.add(ch(new THREE.SphereGeometry(1.34, 32, 16, 0, Math.PI * 2, 0, Math.PI * .36), C.band, 0, 0, 0, .03));
-const rim = ch(new THREE.TorusGeometry(1.2, .11, 8, 40), C.band, 0, .56, 0, .04); rim.rotation.x = Math.PI / 2; hat.add(rim);
-for (let i = 0; i < 16; i++) {
-  const ph = Math.PI * (.08 + .24 * ((i * 7) % 16) / 16), th = i * 2.4;
-  hat.add(flat(new THREE.SphereGeometry(.085, 8, 6), C.dot, 1.32 * Math.sin(ph) * Math.sin(th), 1.32 * Math.cos(ph), 1.32 * Math.sin(ph) * Math.cos(th)));
+// ears (the "hat" joint sways with the run)
+const hat = joint(0, 0, 0); head.add(hat);
+const ears = [];
+for (const s of [-1, 1]) {
+  const ear = joint(s * .86, .78, -.02); ear.rotation.z = s * -.36; hat.add(ear);
+  const outer = ch(new THREE.ConeGeometry(.5, 1.02, 24), C.fur, 0, .42, 0, .07); outer.scale.z = .55; ear.add(outer);
+  const inn = flat(new THREE.ConeGeometry(.32, .72, 20), C.inner, 0, .36, .13); inn.scale.z = .5; ear.add(inn);
+  ears.push({ ear, s });
 }
-hat.add(ch(new THREE.SphereGeometry(.27, 14, 10), C.band, 0, .45, -1.22, .06));
+
+// yellow scarf with two loose ends at the back
+const scarf = ch(new THREE.TorusGeometry(.72, .25, 12, 32), C.band, 0, 1.72, 0, .05); scarf.rotation.x = Math.PI / 2; scarf.scale.z = .85; torso.add(scarf);
+for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; torso.add(flat(new THREE.SphereGeometry(.07, 8, 6), C.dot, Math.sin(a) * .95, 1.74, Math.cos(a) * .95)); }
 const bandTails = [];
 for (const s of [-1, 1]) {
-  const tj = joint(s * .12, .42, -1.32); hat.add(tj);
-  const tm = ch(new THREE.ConeGeometry(.24, 1.15, 10), C.band, 0, -.55, 0, .06); tm.rotation.x = Math.PI; tm.scale.z = .35; tj.add(tm);
+  const tj = joint(s * .14, 1.68, -.95); torso.add(tj);
+  const tm = ch(new THREE.ConeGeometry(.24, 1.1, 10), C.band, 0, -.5, 0, .06); tm.rotation.x = Math.PI; tm.scale.z = .35; tj.add(tm);
   bandTails.push({ tj, s });
 }
 
@@ -576,6 +591,7 @@ const heroLayer = {
       .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     this.camera.projectionMatrix = mm.multiply(l);
     this.renderer.resetState();
+    const cv = this.renderer.domElement; this.renderer.setViewport(0, 0, cv.width, cv.height);   // the map canvas may have been resized
     this.renderer.clearDepth();           // keep the captain visible in front of tall buildings
     this.renderer.render(scene, this.camera);
   },
@@ -748,6 +764,15 @@ const MAP_K = 1.5;   // on the normal map the captain is a fixed ~11 m tall (abo
 let camYaw = null;   // smoothed View camera direction
 const NO_WALK = new Set(['motorway', 'rail', 'transit', 'ferry', 'aerialway', 'busway']);
 const VIEW_HANDLERS = ['dragPan', 'dragRotate', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'];
+/* Market alleys (© OpenStreetMap contributors, 2026-12-13) the rules below would drop because they run under a market roof or building.
+   Each is [lat, lng, dlat, dlng, ...] in 1e-6 degrees from 37.5, 127. */
+const ALLEYS = [[65665,19671,-108,9,-414,35,-277,-3,-274,8,-394,10,-121,26,-686,-379,-97,-64,-129,-89,-797,-480,-213,-121,-709,-405,-249,-139],[65665,19671,86,-8,73,-13,339,-2,40,-1,310,-2,23,-1,83,0,234,-2,221,-2,249,-2,8,0,162,-2,73,1,241,3,246,2,228,2,76,1],[66029,17337,80,710,35,558],[56801,-45503,-349,33,-163,15,-99,12,-87,11,-313,214,-214,187,-244,177],[56332,-44442,24,-74,-6,-70,-27,-320,8,-84,-42,-465,8,-108,-33,-409,-28,-269],[56323,-44906,-835,238,-33,10,-110,-42,-529,166,-202,62,-475,51,-31,4,-328,124,-368,180,-220,591],[71016,5044,-62,1,-568,10,-596,-5],[70386,6726,-40,-198,-43,-207,-13,-195,8,-241,27,-327,-2,-80,55,-240,8,-183],[25630,-157939,-432,118,-469,136,-351,204,-703,424,-371,224,-465,290,-429,268],[-14656,-86063,113,589,46,250,75,406,76,399,1,29,46,248,11,65,39,219,20,94,17,54,41,258,88,416,178,997,71,446,244,1248,117,663,145,803,140,750,142,765],[-48496,-96720,878,-346,240,-94,513,-202,276,-109,341,-134],[24577,-158345,152,660,235,1302,228,1482,108,556,95,559,97,572,89,524,105,556,93,588,88,553,33,212,364,535],[71165,8964,-46,38,-20,16,-17,6,-7,-6,-2,-9,11,-32,8,-40,12,-41,4,-140,6,-5,10,8,19,49,33,74,6,27,-4,31,-13,24],[65817,1283,-319,25,9,241,318,-18,-8,-248],[56764,-46029,-500,57],[56236,-46241,515,-43],[82318,-94562,126,-276,612,-995,-367,-389,-72,70,-97,17,-142,-4,-41,22,-116,204,-40,-40,-440,860],[79704,43503,503,-229,361,-158],[80803,42998,113,484],[80592,43098,130,454,120,399],[78311,57169,-202,-427,-91,-199,-236,-517,-100,-222,-103,-71],[64859,81498,-62,-34,-196,-107,-36,-20,-172,-95,-37,-20,-132,-72,-22,-12,-200,-110,-186,-103,-265,-145],[64660,82065,-126,-69,-39,-21,-90,-50,-401,-220,-387,-212,-270,-148],[66819,18538,-157,379,-17,35,-68,140,-36,491,-5,61],[67331,19638,5,746,8,677],[68071,20962,-6,-112,-6,-478,-6,-730],[66928,21636,-45,-95,-8,-478,-14,-670,-8,-751],[67802,18342,5,540,-11,32,-3,31,14,695],[92415,15829,-354,60,-299,74,-458,106,-343,-58],[63786,80097,-235,683,-204,565,-221,622,-210,595,-27,78],[69307,-7224,-245,7],[66203,19647,-10,757,-2,268,0,137,-13,275],[66144,18605,33,586,26,456],[66619,19644,10,753,10,673,1,392,-15,33],[67104,21438,0,-84,-2,-295,-3,-452,-2,-218,-23,-749],[67310,18931,13,707],[66838,18946,15,696],[67041,18512,34,425,-1,703],[67807,19640,13,736,13,46,20,554],[67566,19637,-9,-714,-7,-567],[67582,21003,9,-66,-10,-557,-15,-743],[68005,18363,18,543,30,736],[70386,5055,72,-695,-23,-449,-1,-430,-6,-727,-25,-616,-23,-181],[56801,-45503,163,6,260,-83],[56664,-47940,-6,38,2,33,67,1147,24,438,13,255,37,526,37,851,20,140,15,312],[56331,-44990,118,-3,171,-137],[56452,-45470,168,340,55,105,12,288,-147,297],[91835,16633,-38,-252,-35,-418,-81,-870],[80568,43116,24,-18,23,-10],[80615,43088,188,-90,232,-112,308,-15,428,-21,408,-20,444,-13,272,-21,168,-9],[-46243,-98152,-5,547,-7,527,-2,185,-2,300],[-46257,-96893,-335,-4],[-46255,-97078,-336,3],[69219,10022,43,-12,-3,-29,-3,-74,-388,-19,-57,11,-51,34,-24,43,-9,18,-22,38,-167,389,-95,237,-43,116,-6,33,-1,31,13,23,16,24,12,17,23,7,8,-58,33,-132,48,-125,68,-135,49,-84,35,-51,44,-51,-25,-29,-68,-78,86,-26,60,-10,62,-16,80,-20,212,-54,70,-18],[69376,10069,-2,-78,-1,-34,4,-72,21,-16,107,-20,17,4,14,8,-3,89,-1,37,-3,80,-153,2],[69961,8831,19,473,3,53,37,70,23,32,30,3,203,-35,129,-37,68,-35,336,-258,78,-59,52,-71,9,-44,20,-99,2,-203,-114,11,4,153,-8,50,21,10,23,-94,67,22,-43,169,-66,-22,-44,93,-3,10,-12,35,-43,53,-45,28,-51,28,-208,129,-17,3,-119,52,-18,-78,-166,6,-69,2,-18,-48,-6,-225,22,1,-44,-73,-7,-115,-45,10],[80261,42031,50,152,281,915],[72825,18438,74,-41,-42,-121,11,-5,40,121,131,-69,13,39,-131,69,34,97,-12,5,-33,-93,-69,39,-16,-41],[72602,18579,35,-19,-102,-297,12,-7,105,295,87,-53,13,38,-137,80,-13,-37],[68742,10273,-25,-29,-68,-78,86,-26,60,-10,62,-16,80,-20,212,-54,70,-18,42,-11,31,-9,45,-6,30,-5,7,0,2,78,-39,12,-69,21,-191,42,-70,22,-22,6,-102,30,-38,13,-35,13,-38,21,-30,24],[67654,17936,-9,0,-19,1,1,29,-129,5,0,-28,-21,0,-16,1,1,170,24,0,0,19,29,-1,128,-4,0,28,60,1,0,-132,-49,0,0,-89],[68899,1765,0,41,-1,124,13,157],[70751,1125,65,-7,58,-9],[14349,-60853,95,-17],[81058,-95359,-89,86],[69895,-97,-112,4,-69,2,-111,4,1,53,1,50,112,-3,71,-2,112,-3],[69744,309,-27,-296,-2,-51,-1,-53],[69791,43,-3,-32,-3,-53,-2,-51,-2,-38],[69897,-44,-112,2,-70,4,-111,4],[70413,1158,25,-2,49,-5,109,-11],[69778,-1751,402,-53],[69562,-631,-10,-139,48,-4,278,-54],[69318,-1030,144,-16],[69922,424,110,-13,6,22,9,24,19,25,27,14,17,3,26,-4,22,-16,7,-10,9,-12,10,-26,4,-20,0,-18,63,-4,2,-1,23,-1],[70188,393,-3,-20,-7,-20,-12,-19,-11,-9,-25,-17,-31,-2,-22,8,-21,19,-14,22,-7,30,-3,26],[70047,457,24,387,112,-13,-18,-362],[70183,831,63,-5,17,-7,14,-9,8,-7,10,-11,11,-14,6,-11,7,-14,7,-21],[70155,325,-29,-465,-28,-562,-102,12,31,559,28,460],[69954,-125,73,-6,99,-9,95,-11,44,-3],[69996,-690,-4,-52,-22,-333,94,-7,110,-7,41,-3],[70064,-1082,-11,-230,114,-10,37,-2],[69954,-125,-59,1],[70071,844,-54,7,-45,8],[70326,732,97,78],[70709,-610,-13,1,-11,1,4,112,1,40,27,-2,46,825,-5,43,-5,7,-6,9,-25,-274,-6,-103,-17,-17,-148,-8,-7,0,-73,-11,-23,13,-135,-2,-7,-48,169,-4,7,6,225,18,-5,-149,-6,-11,-3,-53,-2,-60,-1,-11,-2,-70,0,-2,-4,-82,-8,-6,-7,-5,-10,-249,0,-5,-2,-52,-1,-23,-1,-11,-12,-205,-1,-10,-2,-107,-2,-8,-7,-119,-52,-3,-7,-145,-10,-36,4,-77,-173,-203,-57,5,-15,-16,-21,-21,1,-103,136,148,170,203,32,36,12,39,6,41,35,511,6,94,11,159],[69799,1783,69,67,33,26,342,-52,43,-4,2,29,-6,27,32,-3,19,-29,-2,-96,-189,23,-247,34,-103,-90,-17,-159,20,-77,-38,35,-11,19,-15,39,11,167,15,66,2,10,14,10,12,-20,14,-22],[66856,-515,-3,120,-1,9,9,139,5,21,0,17,5,122,1,9,17,319,6,14,1,113,-33,-3,-23,-2,-14,-31,-27,-564,-5,-254,10,-16,52,-13],[66914,579,-46,6,-15,25,28,664,13,29,13,13,25,-3,-6,-205,-1,-11,-1,-121,-8,-15,-4,-91,-1,-9,3,-282],[70712,-220,-19,3,-179,14,-3,-86,-208,7,-45,6],[60810,-23258,-26,15,-16,4,-7,-2,-72,-229,-84,-248,-12,-93,20,-100,82,-106,65,-62,57,-25,53,16,881,358,57,69,-26,151,-91,-35,-36,93,-475,-294,-23,57,-57,-15,36,-190,-267,-108,-44,-5,-56,10,-107,145,-15,46,0,75,112,323,51,150],[68099,2343,0,-12,-2,-17,-5,-15,-7,-8,-7,-5,-9,-3,-10,-1,-126,8,-10,5,-8,4,-6,6,-4,5,-11,18,-19,30,6,6,121,-19,97,-2],[72430,6554,-40,-133,-13,-42],[64294,81520,99,-278],[64202,81138,-198,567],[63816,80925,-199,568],[63816,80925,65,-193],[64076,80808,-74,220],[64436,80986,-80,236],[64295,80951,-56,157,-3,9,-12,33],[44840,-46852,-334,105],[44857,-46765,-334,106],[44876,-46671,-334,106],[44889,-46606,-334,106],[44628,-46200,319,-99],[70358,6728,11,261],[70369,6989,32,822,32,798],[70961,7787,-560,24,-466,28],[66253,1795,0,-269,-31,-1186,-45,-374],[95428,36084,261,-74],[95710,36131,180,-53,7,-5,4,-8,1,-8,-48,-263,-34,-189]].map(a => {
+  const pts = []; let la = 37500000, lo = 127000000;
+  for (let i = 0; i < a.length; i += 2) pts.push([(lo += a[i + 1]) / 1e6, (la += a[i]) / 1e6]);
+  return pts;
+});
+/* market roofs right over those alleys: not drawn up close, so the captain walks between the shops and not on the roof */
+const ALLEY_ROOFS = [22649390,54630890,60164700,69141260,69647750,78096610,110465030,110734950,2417520570,4020937830];
 function roadGraph() {
   const feats = map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' });
   const nodes = [], adj = [], segs = [], seen = new Set(), ncell = new Map();
@@ -801,6 +826,25 @@ function roadGraph() {
         if (p && Math.hypot(q[0] - p[0], q[1] - p[1]) > .05 && !blocked(p, q)) raw.push({ p, q, a: node(p[0], p[1]), b: node(q[0], q[1]), cuts: [] });
         p = q;
       }
+    }
+  }
+  // market alleys close to the loaded area: walkable even under a roof, and their ends are tied to the nearest road
+  const tiled = raw.length, c0 = map.getCenter(), mid = toXZ([c0.lng, c0.lat]);
+  for (const line of ALLEYS) {
+    const pts = line.map(c => toXZ(c));
+    if (Math.hypot(pts[0][0] - mid[0], pts[0][1] - mid[1]) > 1500) continue;
+    for (let i = 1; i < pts.length; i++) raw.push({ p: pts[i - 1], q: pts[i], a: node(...pts[i - 1]), b: node(...pts[i]), cuts: [] });
+    for (const e of [pts[0], pts[pts.length - 1]]) {
+      let best = null;
+      for (let i = 0; i < tiled; i++) {
+        const { p, q } = raw[i], dx = q[0] - p[0], dz = q[1] - p[1];
+        const t = Math.max(0, Math.min(1, ((e[0] - p[0]) * dx + (e[1] - p[1]) * dz) / (dx * dx + dz * dz)));
+        const x = p[0] + dx * t, z = p[1] + dz * t, d = Math.hypot(x - e[0], z - e[1]);
+        if (d < 8 && (!best || d < best.d)) best = { i, t, x, z, d };
+      }
+      if (!best) continue;
+      const id = node(best.x, best.z); raw[best.i].cuts.push([best.t, id]);
+      raw.push({ p: e, q: [best.x, best.z], a: node(...e), b: id, cuts: [] });
     }
   }
   // tiles simplify roads, so crossings and T-junctions often have no shared point: find them
@@ -900,7 +944,8 @@ function walkTo(x, z) {
 }
 function enterView() {
   if (view) return;
-  stopTour(); view = true; follow = true; camYaw = null;
+  stopTour(); view = true; follow = true; camYaw = null; spin = 0; lookX = null;
+  map.setPixelRatio(Math.min(2, devicePixelRatio));   // fewer pixels to draw up close = smoother turning on phones
   $('#view-btn').classList.add('on'); $('#view-btn').textContent = '✕ View 끝';
   $('#list').classList.remove('show'); $('#card').classList.remove('on'); showRecPanel(false);
   VIEW_HANDLERS.forEach(h => map[h].disable());
@@ -913,7 +958,8 @@ function enterView() {
 function exitView() {
   if (!view) return;
   view = false; me.target = null; me.onArrive = null;
-  me.heading = hero.rotation.y + lookOff; hero.rotation.y = me.heading; lookOff = 0; foldYaw = null;
+  me.heading = hero.rotation.y + lookOff; hero.rotation.y = me.heading; lookOff = 0; foldYaw = null; spin = 0; lookX = null;
+  map.setPixelRatio(devicePixelRatio);
   $('#view-btn').classList.remove('on'); $('#view-btn').textContent = '👁 View';
   VIEW_HANDLERS.forEach(h => map[h].enable());
   map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } });
@@ -984,27 +1030,33 @@ function goHere() {
   say('지금 내 위치로 돌아왔어!', 2);
 }
 $('#here-btn').onclick = goHere;
-// swipe sideways to look around while standing still
-// about 40 degrees for every centimetre swiped (1 cm = 37.8 CSS px), at most 180 degrees per swipe.
-// Standing still the captain turns; while walking only the camera looks around (lookOff).
-const LOOK_PER_PX = (40 * Math.PI / 180) / 37.8;
-let lookX = null, lookH = 0, lookOff = 0, foldYaw = null;
-map.getCanvasContainer().addEventListener('pointerdown', e => { if (view) { lookX = e.clientX; lookH = me.target ? lookOff : me.heading; } });
+// swipe sideways to look around: about 70 degrees for every centimetre (1 cm = 37.8 CSS px).
+// The camera stays with the finger, and a flick keeps turning for a moment before it settles.
+// Standing still the captain turns too; while walking only the camera looks around (lookOff).
+const LOOK_PER_PX = (70 * Math.PI / 180) / 37.8, SPIN_MAX = 7;
+let lookX = null, lookT = 0, lookOff = 0, foldYaw = null, spin = 0;   // spin = turning speed in rad/s
+function turnLook(d) {
+  if (!me.target && lookOff) { foldYaw = null; me.heading = hero.rotation.y; }   // hold the captain still while the camera is turned away
+  if (me.target || lookOff) lookOff += d; else me.heading += d;
+}
+map.getCanvasContainer().addEventListener('pointerdown', e => { if (view && e.isPrimary) { lookX = e.clientX; lookT = e.timeStamp; spin = 0; } });
 addEventListener('pointermove', e => {
-  if (!view || lookX === null) return;
-  const turn = Math.max(-Math.PI, Math.min(Math.PI, (e.clientX - lookX) * LOOK_PER_PX));
-  foldYaw = null;
-  if (me.target) lookOff = lookH + turn; else me.heading = lookH + turn;
+  if (!view || lookX === null || !e.isPrimary) return;
+  const d = (e.clientX - lookX) * LOOK_PER_PX, ms = Math.max(4, e.timeStamp - lookT);
+  lookX = e.clientX; lookT = e.timeStamp;
+  turnLook(d);
+  spin += (Math.max(-SPIN_MAX, Math.min(SPIN_MAX, d / ms * 1000)) - spin) * Math.min(1, ms / 40);
 });
 function stopWalk() { me.target = null; me.onArrive = null; say('멈춤!', 1.2); }
 for (const id of ['#stop-l', '#stop-r']) $(id).addEventListener('click', e => { e.stopPropagation(); stopWalk(); });
-addEventListener('pointerup', () => { lookX = null; });
-addEventListener('pointercancel', () => { lookX = null; });
+addEventListener('pointerup', e => { if (lookX !== null && e.timeStamp - lookT > 80) spin = 0; lookX = null; });   // held still before letting go: no flick
+addEventListener('pointercancel', () => { lookX = null; spin = 0; });
 
 /* is the captain on the water? (boat on the Han river) */
 let onWater = false, waterLayers = [];
 setInterval(() => {
   if (!waterLayers.length) return;
+  if (view) { onWater = false; return; }   // View keeps to roads and bridges; skipping this search avoids small stutters
   const p = map.project([me.lng, me.lat]);
   onWater = map.queryRenderedFeatures([p.x, p.y], { layers: waterLayers }).length > 0;
 }, 250);
@@ -1018,7 +1070,7 @@ function tick() {
   // captain size: about 75 px tall on screen whatever the zoom
   const mpp = 40075016.686 * Math.cos(me.lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
   heroK = view ? VIEW_K : MAP_K;
-  const heroPx = 7.4 * heroK / mpp;   // captain height on screen
+  const heroPx = 8 * heroK / mpp;   // captain height on screen
   hero.scale.setScalar(heroK);
   const speed = me.speed * heroK;
 
@@ -1049,8 +1101,12 @@ function tick() {
   if (me.moving) me.heading = Math.atan2(mx, mz);
   let dh = me.heading - hero.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   hero.rotation.y += dh * Math.min(1, dt * 12);
+  if (view && lookX === null && spin) {   // flick: keep turning, slowing down
+    turnLook(spin * dt); spin *= Math.exp(-dt * 4.5);
+    if (Math.abs(spin) < .03) spin = 0;
+  }
   // after a walk, turn the captain to where the camera was looking, without moving the camera
-  if (view && !me.target && lookX === null && lookOff) {
+  if (view && !me.target && lookX === null && !spin && lookOff) {
     if (foldYaw === null) foldYaw = hero.rotation.y + lookOff;
     me.heading = foldYaw; lookOff = foldYaw - hero.rotation.y;
     if (Math.abs(lookOff) < .01) { me.heading = hero.rotation.y = foldYaw; lookOff = 0; foldYaw = null; }
@@ -1147,6 +1203,17 @@ function tick() {
     tj.rotation.z = s * (.45 + flow * .15 + Math.sin(t * 13 + s) * flow * .08);
   });
 
+  // cat tail: held up in a soft S, streaming behind on a run; ears flick now and then
+  tailJ.forEach((j, i) => {
+    const rest = i === 0 ? -1.15 : i < 5 ? .2 : -.16, go = i === 0 ? -1.75 : .07;
+    j.rotation.x = ease(j.rotation.x, run ? go + Math.sin(t * 13 - i * .7) * .07 : rest, Math.min(1, dt * 7));
+    j.rotation.z = ease(j.rotation.z, (i ? .13 : .22) * Math.sin(t * (run ? 9 : 1.9) - i * .55) + (run || !i ? 0 : .05), Math.min(1, dt * 9));
+  });
+  ears.forEach(({ ear, s }) => {
+    const flick = Math.sin(t * .9 + s) > .985 ? Math.sin(t * 40) * .16 : 0;
+    ear.rotation.x = ease(ear.rotation.x, run ? -.38 : 0, a); ear.rotation.z = s * -.36 + flick;
+  });
+
   // --- face: blink, happy eyes, sparkle, mouth, puffed cheeks ---
   me.blinkT -= dt;
   if (me.blinkT < -.13) me.blinkT = 2 + Math.random() * 3;
@@ -1192,10 +1259,10 @@ function tick() {
 
   // camera follows
   if (view) {
-    const want = hero.rotation.y + lookOff;
+    const want = me.target || lookOff ? hero.rotation.y + lookOff : me.heading;
     if (camYaw === null) camYaw = want;
     const dy = Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw));
-    camYaw += dy * (1 - Math.exp(-dt * 7));   // glide toward where we want to look
+    camYaw += dy * (1 - Math.exp(-dt * (lookX !== null || spin ? 26 : 9)));   // close to the finger, gentler round corners
   }
   if (view) map.jumpTo({ center: [me.lng, me.lat], bearing: 180 - camYaw * 180 / Math.PI, pitch: VIEW_PITCH, zoom: VIEW_ZOOM, padding: { top: innerHeight * VIEW_PAD, bottom: 0, left: 0, right: 0 } });
   else if (follow && !map.isMoving()) map.jumpTo({ center: me.inside ? [me.inside.lon, me.inside.lat] : [me.lng, me.lat] });
@@ -1286,8 +1353,9 @@ function addDetail() {
   if (bld && !map.getLayer('d-buildings')) {
     map.setLayerZoomRange(bld.id, 13.5, WIN_FROM);
     const h = ['coalesce', ['get', 'render_height'], 10];
+    const openAir = ['all', ...(bld.filter ? [bld.filter] : []), ['!', ['in', ['id'], ['literal', ALLEY_ROOFS]]]];
     map.addLayer({ id: 'd-buildings', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: WIN_FROM,
-      filter: bld.filter || ['all'],
+      filter: openAir,
       paint: {
         'fill-extrusion-pattern': ['step', ['zoom'], ...WIN_ZOOMS.flatMap((z, i) => {
           const p = ['step', h, 'win-a-' + z, 12, 'win-b-' + z, 30, 'win-c-' + z, 80, 'win-d-' + z];
@@ -1299,7 +1367,7 @@ function addDetail() {
       } }, firstSymbol);
     // plain roofs on top, so windows show only on the walls
     map.addLayer({ id: 'd-roofs', type: 'fill-extrusion', source: bld.source, 'source-layer': bld['source-layer'], minzoom: WIN_FROM,
-      filter: bld.filter || ['all'],
+      filter: openAir,
       paint: {
         'fill-extrusion-color': ['step', h, '#e7d2b2', 12, '#d9b99c', 30, '#c4bcb6', 80, '#b6a8d4'],
         'fill-extrusion-base': h,
