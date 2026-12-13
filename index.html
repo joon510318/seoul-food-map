@@ -208,6 +208,15 @@
   #sform input { width: 100%; font: 16px "Noto Sans KR", sans-serif; padding: 9px 12px; border: 2px solid #e8dcc4; border-radius: 12px; background: #fff; }
   #sform .msg { font-size: 13px; min-height: 18px; margin-top: 8px; }
   #sform .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  #rec-sel { display: none; margin: 0 4px 12px; padding: 12px; border-radius: 16px; background: #fff; border: 2px solid var(--gold); }
+  #rec-sel.on { display: block; }
+  #rec-sel .ps { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 10px; }
+  #rec-sel .ps img { flex: none; width: 130px; height: 130px; object-fit: cover; border-radius: 12px; cursor: pointer; }
+  #rec-sel .ps img:only-child { width: 100%; height: 170px; }
+  #rec-sel .sn { font-family: "Jua", sans-serif; font-size: 21px; }
+  #rec-sel .nv { font-size: 12px; font-weight: 700; background: #03c75a; color: #fff; border-radius: 999px; padding: 2px 8px; text-decoration: none; margin-left: 6px; white-space: nowrap; vertical-align: 3px; }
+  #rec-sel .sa { font-size: 14px; color: #6d5d4b; margin-top: 2px; }
+  #rec-sel .sd { font-size: 12px; color: #9a8a78; margin-top: 2px; white-space: pre-line; }
   .rec-pin { cursor: pointer; }
   .rec-pin .in { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; background: #fff center/cover;
     box-shadow: 0 0 0 2px var(--red), 0 4px 10px rgba(0,0,0,.4); }
@@ -246,6 +255,7 @@
 </div>
 <div class="hud" id="rec">
   <h3><span>🍽 뭐 먹었지?</span><button class="x" id="rec-x" title="닫기">✕</button></h3>
+  <div id="rec-sel"></div>
   <div class="adds">
     <label class="btn red">📷 사진 찍기<input type="file" accept="image/*" capture="environment" class="rec-file"></label>
     <label class="btn">🖼 앨범에서<input type="file" accept="image/*" multiple class="rec-file"></label>
@@ -1348,13 +1358,14 @@ function renderRecs() {
       <div class="dt">${new Date(r.t).toLocaleDateString('ko-KR')}${r.memo ? ' · ' + esc(r.memo) : ''}</div>${r.photos.length > 1 ? `<button class="mor" data-act="view" type="button">🖼 사진 ${r.photos.length}장 보기</button>` : ''}</div>
       <button class="ed" data-act="edit" type="button" title="수정">✏️</button></div>`;
   }).join('') : '<div class="empty">아직 기록이 없어요. 맛집에서 사진을 찍어 남겨보세요!</div>';
+  renderSel();
   const ids = new Set(recs.map(r => r.id));
   for (const id in recPins) if (!ids.has(id)) { recPins[id].remove(); delete recPins[id]; }
   for (const r of recs) {
     let m = recPins[r.id];
     if (!m) {
       const el = document.createElement('div'); el.className = 'rec-pin'; el.innerHTML = '<div class="in"></div>';
-      el.addEventListener('click', e => { e.stopPropagation(); showRecPanel(true); goRec(r.id); });
+      el.addEventListener('click', e => { e.stopPropagation(); openPin(r.id); });
       m = recPins[r.id] = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([r.lng, r.lat]).addTo(map);
     }
     m.setLngLat([r.lng, r.lat]);
@@ -1362,23 +1373,41 @@ function renderRecs() {
     m.getElement().firstChild.style.backgroundImage = 'url("' + urlOf(r) + '")';
   }
 }
+/* the record whose map pin was tapped, shown large above the list */
+let selId = null;
+function renderSel() {
+  const r = selId && recs.find(x => x.id === selId), el = $('#rec-sel');
+  el.classList.toggle('on', !!r); if (!r) { el.innerHTML = ''; return; }
+  const nv = naverUrl(r);
+  el.innerHTML = `<div class="ps">${r.photos.map((p, i) => `<img src="${phUrl(p)}" alt="" data-i="${i}">`).join('')}</div>
+    <div><span class="sn">${esc(r.name || '이름 없는 맛집')}</span>${nv ? `<a class="nv" href="${esc(nv)}" target="_blank" rel="noopener">N 네이버지도</a>` : ''}</div>
+    <div class="sa">📍 ${esc(r.addr || '주소 없음')}</div>
+    <div class="sd">${new Date(r.t).toLocaleDateString('ko-KR')}${r.memo ? ' · ' + esc(r.memo) : ''}</div>`;
+}
+$('#rec-sel').addEventListener('click', e => {
+  const im = e.target.closest('img[data-i]'), r = im && recs.find(x => x.id === selId); if (r) openViewer(r, +im.dataset.i);
+});
+function openPin(id) {
+  selId = id; renderSel(); $('#card').classList.remove('on'); showRecPanel(true); $('#rec').scrollTop = 0; goRec(id, true);
+}
 async function loadRecs() {
   try { recs = ((await recTx('readonly', st => st.getAll())) || []).map(norm); } catch (e) { recs = []; toast('기록 저장소를 열 수 없어요 😢'); }
   renderRecs();
 }
 function showRecPanel(on) { $('#rec').classList.toggle('on', on); $('#rec-btn').classList.toggle('on', on); if (on) $('#list').classList.remove('show'); }
-$('#rec-btn').onclick = () => showRecPanel(!$('#rec').classList.contains('on'));
+$('#rec-btn').onclick = () => { selId = null; renderSel(); showRecPanel(!$('#rec').classList.contains('on')); };
 $('#rec-x').onclick = () => showRecPanel(false);
-function goRec(id) {
+function goRec(id, keep) {   // keep: leave the panel open (pin tap) and centre the pin in the map area above it
   const r = recs.find(x => x.id === id); if (!r) return;
   stopTour(); setFollow(false);
-  if (innerWidth <= 760) showRecPanel(false);
-  map.flyTo({ center: [r.lng, r.lat], zoom: 17.6, pitch: 60, duration: 1800 });
+  const small = innerWidth <= 760;
+  if (small && !keep) showRecPanel(false);
+  map.flyTo({ center: [r.lng, r.lat], zoom: 17.6, pitch: 60, duration: 1800, offset: small && keep ? [0, -Math.round(innerHeight * .17)] : [0, 0] });
   document.querySelectorAll('.rc.hl').forEach(e => e.classList.remove('hl'));
   const row = document.querySelector('.rc[data-id="' + CSS.escape(id) + '"]'); if (row) row.classList.add('hl');
   const pin = recPins[id] && recPins[id].getElement();
   if (pin) { pin.classList.remove('hl'); void pin.offsetWidth; pin.classList.add('hl'); }
-  toast('📍 ' + (r.name || '이름 없는 맛집') + (r.addr ? ' · ' + r.addr : ''));
+  if (!keep) toast('📍 ' + (r.name || '이름 없는 맛집') + (r.addr ? ' · ' + r.addr : ''));
 }
 $('#rec-rows').addEventListener('click', e => {
   const a = e.target.closest('[data-act]'), row = e.target.closest('.rc'); if (!a || !row) return;
@@ -1386,10 +1415,10 @@ $('#rec-rows').addEventListener('click', e => {
   if (a.dataset.act === 'edit') { const r = recs.find(x => x.id === row.dataset.id); if (r) openForm({ ...r, photos: r.photos.map(p => ({ ...p })) }); }
   if (a.dataset.act === 'view') { const r = recs.find(x => x.id === row.dataset.id); if (r) openViewer(r); }
 });
-function openViewer(r) {
+function openViewer(r, at = 0) {
   const sl = $('#pview .sl'), n = r.photos.length, num = () => { $('#pview .n').textContent = (Math.round(sl.scrollLeft / (sl.clientWidth || 1)) + 1) + ' / ' + n; };
   sl.innerHTML = r.photos.map(p => `<img src="${phUrl(p)}" alt="">`).join('');
-  $('#pview').classList.add('on'); sl.scrollLeft = 0; sl.onscroll = num; num();
+  $('#pview').classList.add('on'); sl.scrollLeft = at * sl.clientWidth; sl.onscroll = num; num();
 }
 $('#pview button').onclick = () => { $('#pview').classList.remove('on'); $('#pview .sl').innerHTML = ''; };
 
